@@ -1,0 +1,1 @@
+{ "duration_s": 1800, "segments": [ { "from_s": 0, "to_s": 1800, "rate_pct_pop_per_5min": 10, "mix": "interfloor" } ] }

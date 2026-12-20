@@ -1,0 +1,8 @@
+{
+  "duration_s": 3600,
+  "segments": [
+    { "from_s": 0,    "to_s": 1200, "rate_pct_pop_per_5min": 12, "mix": "up_peak" },
+    { "from_s": 1200, "to_s": 2400, "rate_pct_pop_per_5min": 12, "mix": "lunch" },
+    { "from_s": 2400, "to_s": 3600, "rate_pct_pop_per_5min": 10, "mix": "down_peak" }
+  ]
+}
