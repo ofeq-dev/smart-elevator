@@ -26,7 +26,7 @@ def cmd_simulate(args):
         allocator = make_allocator(args.method, args.wait_weight, args.ride_weight)
         method = args.method
     config = contract_io.load_config(args.config)
-    requests = contract_io.read_requests(args.requests)
+    requests = contract_io.read_requests(args.requests, config)
     try:
         run = simulate(config, requests, allocator)
     finally:
@@ -43,6 +43,15 @@ def cmd_simulate(args):
               % (1000 * sum(lat) / len(lat), 1000 * lat[-1]))
 
 
+def cmd_validate(args):
+    config = contract_io.load_config(args.config)
+    checked = args.config
+    if args.requests:
+        n = len(contract_io.read_requests(args.requests, config))
+        checked += " and %s (%d requests)" % (args.requests, n)
+    print("valid: %s" % checked)
+
+
 def cmd_serve(args):
     server = remote.Server(lambda: make_allocator(args.method, args.wait_weight,
                                                   args.ride_weight), args.host, args.port)
@@ -57,6 +66,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m elevator",
                                      description="Smart elevator allocation (class contract).")
     sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("validate", help="check files against the class contract")
+    p.add_argument("--config", required=True, help="contract config.json")
+    p.add_argument("--requests", help="contract requests.csv, checked against the config")
+    p.set_defaults(run=cmd_validate)
+
     p = sub.add_parser("simulate", help="run a request list through the building")
     p.add_argument("--config", required=True, help="contract config.json")
     p.add_argument("--requests", required=True, help="contract requests.csv")
@@ -83,7 +97,8 @@ def main(argv=None):
     try:
         args.run(args)
     except contract_io.ContractError as e:
-        sys.exit("contract error: %s" % e)
+        sys.stderr.write("contract errors:\n" + "".join("  %s\n" % p for p in e.problems))
+        sys.exit(1)
     except remote.RemoteError as e:
         sys.exit("remote error: %s" % e)
 
