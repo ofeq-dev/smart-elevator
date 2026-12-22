@@ -30,7 +30,7 @@
 | 1:55 | Let it run to the end with the "fastest" badge showing, or drag the scrubber | "ETD finishes first, with the lowest mean journey." |
 | 2:05 | Back to the README results table | "Across five traffic patterns, two buildings and five seeds, ETD beats ETA by 11–18% in nine of ten cases, with a lower 90th percentile everywhere. That matches the paper." |
 | 2:20 | Terminal: `python3 -m unittest discover -s tests -t .` | "More than a hundred tests, written test-first: hand-worked timings, the paper's own example, and every contract rule." |
-| 2:30 | Show the DESIGN.md ESP32 section | "The allocator's core runs unchanged on an ESP32, over Wi-Fi, using the same messages. On the PC, the remote output already matches the local run byte for byte." |
+| 2:30 | Show the DESIGN.md ESP32 section | "The allocator's core runs unchanged on an ESP32, over Wi-Fi, using the same messages. Under MicroPython, even with the ESP32's single-precision floats, the remote output matches the PC run byte for byte." |
 | 2:40 | End | |
 
 ## After recording
