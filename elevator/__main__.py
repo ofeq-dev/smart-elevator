@@ -2,7 +2,7 @@
 import argparse
 import sys
 
-from elevator import contract_io, remote
+from elevator import contract_io, remote, viewer
 from elevator.core.allocators import EtaAllocator, EtdAllocator, NearestAllocator
 from elevator.simulator import simulate
 
@@ -28,11 +28,14 @@ def cmd_simulate(args):
     config = contract_io.load_config(args.config)
     requests = contract_io.read_requests(args.requests)
     try:
-        rows = simulate(config, requests, allocator).rows
+        run = simulate(config, requests, allocator)
     finally:
         if args.remote:
             allocator.close()
-    contract_io.write_output(args.out, rows)
+    contract_io.write_output(args.out, run.rows)
+    if args.html:
+        viewer.write_html(args.html, config, [(args.method if not args.remote else "remote", run)])
+        print("replay -> %s" % args.html)
     print("simulated %d requests with %s -> %s" % (len(requests), method, args.out))
     if args.remote and allocator.latencies_s:
         lat = sorted(allocator.latencies_s)
@@ -66,6 +69,7 @@ def main(argv=None):
                    help="use a remote Allocator (e.g. the ESP32) instead of --method")
     p.add_argument("--timeout", type=float, default=5.0, help="remote reply timeout, seconds")
     p.add_argument("--out", required=True, help="where to write the contract output.csv")
+    p.add_argument("--html", help="also write a self-contained replay page")
     p.set_defaults(run=cmd_simulate)
 
     p = sub.add_parser("serve", help="serve an Allocator over TCP (the ESP32 protocol)")
