@@ -1,0 +1,44 @@
+"""Allocators: the contract interface (configure, on_state, allocate) and the allocation methods."""
+from elevator.core.floors import served_floors
+
+
+class Allocator:
+    """Answers each Request with an Assigned Elevator, seeing the building only through
+    contract messages: the config once, Elevator State reports, then Requests."""
+
+    def configure(self, config):
+        self.elevators = []
+        self.serves = {}
+        self.states = {}
+        for e in config["building"]["elevators"]:
+            self.elevators.append(e["id"])
+            self.serves[e["id"]] = served_floors(e["floors"])
+            self.states[e["id"]] = {"elevator_id": e["id"], "time_s": 0.0,
+                                    "floor": e["initial_floor"], "queue": []}
+
+    def on_state(self, state):
+        self.states[state["elevator_id"]] = state
+
+    def candidates(self, request):
+        """Elevators that stop at both src and dst, in config order."""
+        return [e for e in self.elevators
+                if request["src"] in self.serves[e] and request["dst"] in self.serves[e]]
+
+    def allocate(self, request):
+        best = None
+        best_cost = None
+        for e in self.candidates(request):
+            c = self.cost(e, request)
+            if best_cost is None or c < best_cost:
+                best, best_cost = e, c
+        return {"request_id": request["request_id"], "elevator_id": best}
+
+    def cost(self, elevator_id, request):
+        raise NotImplementedError
+
+
+class NearestAllocator(Allocator):
+    """Nearest: the Elevator whose reported floor is closest to src."""
+
+    def cost(self, elevator_id, request):
+        return abs(self.states[elevator_id]["floor"] - request["src"])
