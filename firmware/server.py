@@ -1,8 +1,11 @@
+"""ESP32 firmware: serve the Allocator over TCP (newline-delimited JSON). Runs on CPython too."""
 import socket
 import sys
 
-repo_root = str(__file__).rsplit("/firmware/", 1)[0] if "/firmware/" in __file__ else ".."
-sys.path.insert(0, repo_root)
+# The repo root is the folder above this file's folder. __file__ may be relative (MicroPython,
+# Python 3.8), and MicroPython has no os.path. On the board everything sits at the flash root.
+_here = __file__.rsplit("/", 1)[0] if "/" in __file__ else "."
+sys.path.insert(0, _here + "/..")
 
 from elevator.core.service import AllocatorService
 from elevator.core.allocators import EtdAllocator

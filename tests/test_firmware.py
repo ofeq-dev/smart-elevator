@@ -107,6 +107,15 @@ class CPythonServerTest(unittest.TestCase):
         self.assertEqual(run_remote(port, cfg, reqs), simulate(cfg, reqs, EtdAllocator()).rows)
 
 
+    def test_script_runs_from_the_repo_root_with_a_relative_path(self):
+        port = free_port()
+        proc = subprocess.Popen([sys.executable, "firmware/server.py", "--port", str(port)],
+                                cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.addCleanup(proc.kill)
+        wait_for_port(port)
+        cfg, reqs = building(), busy_requests(5, list(range(10)), seed=8, gap=3.0)
+        self.assertEqual(run_remote(port, cfg, reqs), simulate(cfg, reqs, EtdAllocator()).rows)
+
 @unittest.skipUnless(shutil.which("micropython"), "micropython not installed")
 class MicroPythonServerTest(unittest.TestCase):
     def test_runs_under_micropython_and_matches_the_local_run(self):
