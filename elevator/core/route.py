@@ -100,3 +100,51 @@ def _turn(stop, f, d, queue, riding):
         stop.pick.append(item[0])
         riding.append((item[0], item[2]))
     stop.leave_dir = -d
+
+
+class Prediction:
+    """Predicted door-open time of every Stop, each Passenger's Pick-up and Drop-off times,
+    and the peak load along the Plan."""
+
+    def __init__(self):
+        self.open_at = []
+        self.pickup = {}
+        self.dropoff = {}
+        self.peak_load = 0
+
+
+def predict(plan, anchor, timing):
+    """Walk a Plan from an anchor (see ElevatorModel.anchor) using mean boarding times.
+
+    anchor: dict with floor, time_s, ready_s (when it can next leave or open), doors_open,
+    cruising_from (position if cruising, else None) and load.
+    timing: dict with v, a, door_open, door_close, board.
+    """
+    from elevator.core.kinematics import travel_time
+
+    p = Prediction()
+    t = anchor["ready_s"]
+    pos = anchor["floor"]
+    load = anchor["load"]
+    p.peak_load = load
+    v, a = timing["v"], timing["a"]
+    for i, stop in enumerate(plan):
+        if i == 0 and anchor["doors_open"] and stop.floor == pos:
+            open_t = anchor["time_s"]
+        elif i == 0 and anchor["cruising_from"] is not None:
+            distance = abs(stop.floor - anchor["cruising_from"])
+            open_t = t + distance / v + v / (2.0 * a) + timing["door_open"]
+        else:
+            open_t = t + travel_time(stop.floor - pos, v, a) + timing["door_open"]
+        p.open_at.append(open_t)
+        for pid in stop.drop:
+            p.dropoff[pid] = open_t
+        for pid in stop.pick:
+            p.pickup[pid] = open_t
+        load += len(stop.pick) - len(stop.drop)
+        if load > p.peak_load:
+            p.peak_load = load
+        dwell = timing["board"] * (len(stop.pick) + len(stop.drop))
+        t = max(open_t, anchor["time_s"]) + dwell + timing["door_close"]
+        pos = stop.floor
+    return p

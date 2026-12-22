@@ -1,5 +1,6 @@
 """Allocators: the contract interface (configure, on_state, allocate) and the allocation methods."""
 from elevator.core.floors import served_floors
+from elevator.core.model import ElevatorModel
 
 
 class Allocator:
@@ -35,6 +36,41 @@ class Allocator:
 
     def cost(self, elevator_id, request):
         raise NotImplementedError
+
+
+class ModelAllocator(Allocator):
+    """An Allocator that keeps its own model of every Elevator (ADR 0005) and costs each
+    candidate by predicting its Plan with the new Request added."""
+
+    def configure(self, config):
+        Allocator.configure(self, config)
+        self.models = {e["id"]: ElevatorModel(e) for e in config["building"]["elevators"]}
+        self.predicted = {}  # request id -> {"elevator_id", "pickup", "dropoff"}
+
+    def on_state(self, state):
+        Allocator.on_state(self, state)
+        self.models[state["elevator_id"]].update(state)
+
+    def allocate(self, request):
+        rid = request["request_id"]
+        best = None
+        for e in self.candidates(request):
+            plan, prediction = self.models[e].with_request(request)
+            c = self.cost(e, request, plan, prediction)
+            if best is None or c < best[0]:
+                best = (c, e, plan, prediction)
+        _, e, plan, prediction = best
+        self.models[e].commit(request, plan)
+        self.predicted[rid] = {"elevator_id": e, "pickup": prediction.pickup[rid],
+                               "dropoff": prediction.dropoff[rid]}
+        return {"request_id": rid, "elevator_id": e}
+
+
+class EtaAllocator(ModelAllocator):
+    """ETA: the earliest predicted Pick-up, ignoring the Delay to others."""
+
+    def cost(self, elevator_id, request, plan, prediction):
+        return prediction.pickup[request["request_id"]]
 
 
 class NearestAllocator(Allocator):

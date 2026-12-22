@@ -3,10 +3,10 @@ import argparse
 import sys
 
 from elevator import contract_io
-from elevator.core.allocators import NearestAllocator
+from elevator.core.allocators import EtaAllocator, NearestAllocator
 from elevator.simulator import simulate
 
-METHODS = {"nearest": NearestAllocator}
+METHODS = {"nearest": NearestAllocator, "eta": EtaAllocator}
 
 
 def make_allocator(name):
