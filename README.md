@@ -80,6 +80,7 @@ python3 -m unittest discover -s tests -t .
 | 12. Conclusion | [docs/RESULTS.md](docs/RESULTS.md) |
 | Vocabulary and decisions | [GLOSSARY.md](GLOSSARY.md), [docs/adr/](docs/adr/) |
 | Research and focus paper | [docs/RESEARCH.md](docs/RESEARCH.md) |
+| Demo video script | [docs/DEMO.md](docs/DEMO.md) |
 
 ## Layout
 | Path | What |
