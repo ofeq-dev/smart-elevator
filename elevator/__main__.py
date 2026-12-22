@@ -3,19 +3,8 @@ import argparse
 import sys
 
 from elevator import contract_io, generator, metrics, remote, viewer
-from elevator.core.allocators import EtaAllocator, EtdAllocator, NearestAllocator
+from elevator.methods import METHODS, make_allocator, parse_method
 from elevator.simulator import simulate
-
-METHODS = {"nearest": NearestAllocator, "eta": EtaAllocator, "etd": EtdAllocator}
-
-
-def make_allocator(name, wait_weight=1.0, ride_weight=1.0):
-    if name not in METHODS:
-        raise SystemExit("unknown method %r; choose from %s" % (name, ", ".join(METHODS)))
-    if name == "etd":
-        return EtdAllocator(wait_weight=wait_weight, ride_weight=ride_weight)
-    return METHODS[name]()
-
 
 def cmd_simulate(args):
     if args.remote:
@@ -41,16 +30,6 @@ def cmd_simulate(args):
         lat = sorted(allocator.latencies_s)
         print("latency per request: mean %.1f ms, max %.1f ms (simulation clock paused)"
               % (1000 * sum(lat) / len(lat), 1000 * lat[-1]))
-
-
-def parse_method(spec):
-    """'etd' or 'etd:2' (ETD with wait weight 2) -> (display name, allocator)."""
-    name, _, alpha = spec.partition(":")
-    if alpha:
-        if name != "etd":
-            raise SystemExit("only etd takes a wait weight: %r" % spec)
-        return "etd α=%s" % alpha, make_allocator("etd", float(alpha))
-    return name, make_allocator(name)
 
 
 def format_table(results):
@@ -97,6 +76,18 @@ def cmd_generate(args):
     generator.write(args.out, requests)
     print("generated %d requests (%s, %g s, seed %d) -> %s"
           % (len(requests), args.profile, args.duration, config["seed"], args.out))
+
+
+def cmd_benchmark(args):
+    from elevator import benchmark
+    seeds = list(range(1, args.seeds + 1))
+    results = benchmark.run(seeds=seeds, duration_s=args.duration)
+    text = benchmark.markdown(results)
+    print(text)
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as f:
+            f.write(text + "\n")
+        print("tables -> %s" % args.out)
 
 
 def cmd_validate(args):
@@ -160,6 +151,12 @@ def main(argv=None):
                    help="comma-separated; etd:2 is ETD with wait weight 2")
     p.add_argument("--html", help="write the race replay page")
     p.set_defaults(run=cmd_compare)
+
+    p = sub.add_parser("benchmark", help="regenerate the results tables (docs/RESULTS.md)")
+    p.add_argument("--seeds", type=int, default=5, help="seeds 1..N")
+    p.add_argument("--duration", type=float, default=3600.0)
+    p.add_argument("--out", help="write the tables to this Markdown file")
+    p.set_defaults(run=cmd_benchmark)
 
     p = sub.add_parser("serve", help="serve an Allocator over TCP (the ESP32 protocol)")
     p.add_argument("--method", default="etd", help="allocation method: %s" % ", ".join(METHODS))
