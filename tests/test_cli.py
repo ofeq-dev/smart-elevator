@@ -35,6 +35,18 @@ class SimulateCommandTest(unittest.TestCase):
                 self.assertEqual(sorted(r["event"] for r in rows if r["request_id"] == rid),
                                  ["ASSIGN", "DROPOFF", "PICKUP"])
 
+    def test_etd_with_weights(self):
+        with tempfile.TemporaryDirectory() as d:
+            requests = os.path.join(d, "requests.csv")
+            out = os.path.join(d, "output.csv")
+            with open(requests, "w", newline="") as f:
+                f.write("request_id,time_s,src,dst\nR1,3.10,0,7\nR2,9.85,12,0\n")
+            result = run_cli("simulate", "--config", EXAMPLE_CONFIG, "--requests", requests,
+                             "--method", "etd", "--wait-weight", "2", "--out", out)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            with open(out) as f:
+                self.assertEqual(len(f.read().splitlines()), 7)
+
     def test_unknown_method_fails_with_a_message(self):
         result = run_cli("simulate", "--config", EXAMPLE_CONFIG, "--requests", "x.csv",
                          "--method", "psychic", "--out", "y.csv")

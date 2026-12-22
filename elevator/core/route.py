@@ -132,8 +132,14 @@ def predict(plan, anchor, timing):
         if i == 0 and anchor["doors_open"] and stop.floor == pos:
             open_t = anchor["time_s"]
         elif i == 0 and anchor["cruising_from"] is not None:
-            distance = abs(stop.floor - anchor["cruising_from"])
-            open_t = t + distance / v + v / (2.0 * a) + timing["door_open"]
+            # Cruise on and brake at the Stop; a Stop behind the stopping point means
+            # stopping there first and coming back.
+            reach, cf = anchor["reach"], anchor["cruising_from"]
+            if (stop.floor - reach) * (reach - cf) >= 0:
+                arrive = abs(stop.floor - cf) / v + v / (2.0 * a)
+            else:
+                arrive = abs(reach - cf) / v + v / (2.0 * a) + travel_time(stop.floor - reach, v, a)
+            open_t = t + arrive + timing["door_open"]
         else:
             open_t = t + travel_time(stop.floor - pos, v, a) + timing["door_open"]
         p.open_at.append(open_t)

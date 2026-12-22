@@ -73,6 +73,34 @@ class EtaAllocator(ModelAllocator):
         return prediction.pickup[request["request_id"]]
 
 
+class EtdAllocator(ModelAllocator):
+    """ETD (Smith & Peters 2002): minimise the new Passenger's predicted Journey time plus the
+    Delay to others. With wait_weight > ride_weight it is the paper's 'pain index' variant.
+
+    cost = α·wait + β·transit + Σ_k (drop'_k − drop_k) + PENALTY·[peak load > Capacity]
+    """
+
+    OVER_CAPACITY_PENALTY = 10000.0
+
+    def __init__(self, wait_weight=1.0, ride_weight=1.0):
+        self.wait_weight = wait_weight
+        self.ride_weight = ride_weight
+
+    def cost(self, elevator_id, request, plan, prediction):
+        model = self.models[elevator_id]
+        rid = request["request_id"]
+        before = model.predict(model.plan).dropoff
+        delay = 0.0
+        for pid, t in before.items():
+            delay += prediction.dropoff[pid] - t
+        wait = prediction.pickup[rid] - request["time_s"]
+        ride = prediction.dropoff[rid] - prediction.pickup[rid]
+        c = self.wait_weight * wait + self.ride_weight * ride + delay
+        if prediction.peak_load > model.capacity:
+            c += self.OVER_CAPACITY_PENALTY
+        return c
+
+
 class NearestAllocator(Allocator):
     """Nearest: the Elevator whose reported floor is closest to src."""
 

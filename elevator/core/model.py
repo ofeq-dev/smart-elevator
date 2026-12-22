@@ -46,8 +46,12 @@ class ElevatorModel:
         else:
             self._rederive(queue, state)
         persons = state.get("persons")
-        if persons is not None and len(self.onboard) > persons:
-            self.onboard = self.onboard[len(self.onboard) - persons:]
+        known = [x for x in self.onboard if not x[0].startswith("?")]
+        if persons is not None and len(known) > persons:
+            # More known riders than reported: forget the earliest boarders. Anonymous
+            # riders stand for queue floors, so they stay.
+            drop = set(x[0] for x in known[:len(known) - persons])
+            self.onboard = [x for x in self.onboard if x[0] not in drop]
         self.state = state
         self.plan = self.replan(self.waiting)
 
@@ -71,11 +75,20 @@ class ElevatorModel:
         explained |= set(src for _, src, _ in self.waiting)
         explained |= set(dst for _, _, dst in self.waiting)
         doors_floor = state["floor"] if queue and queue[0] == state["floor"] else None
+        unexplained = []
         for f in queue:
-            if f not in explained and f != doors_floor:
-                self.anonymous += 1
-                self.onboard.append(("?%s%d" % (self.id, self.anonymous), f))
-                explained.add(f)
+            if f not in explained and f != doors_floor and f not in unexplained:
+                unexplained.append(f)
+        # Riders the Allocator never assigned: spread the unknown head count over the floors
+        # nobody known explains, at least one per floor.
+        persons = state.get("persons")
+        unknown = len(unexplained)
+        if persons is not None:
+            unknown = max(unknown, persons - len(self.onboard))
+        for i in range(unknown if unexplained else 0):
+            self.anonymous += 1
+            f = unexplained[i % len(unexplained)]
+            self.onboard.append(("?%s%d" % (self.id, self.anonymous), f))
 
     # -- planning ------------------------------------------------------------------------
 
@@ -88,7 +101,8 @@ class ElevatorModel:
                   "load": len(self.onboard), "dir": 0, "pos": floor}
         if queue and queue[0] == floor:
             anchor["doors_open"] = True
-            anchor["ready_s"] = s["time_s"]
+            # Leaving for another floor means closing the doors first.
+            anchor["ready_s"] = s["time_s"] + self.timing["door_close"]
             later = [f for f in queue if f != floor]
             anchor["dir"] = _sign(later[0] - floor) if later else 0
         elif queue:
@@ -98,7 +112,8 @@ class ElevatorModel:
             reach = floor + d * int(math.ceil(1 + v * v / (2.0 * a) - 1e-9))
             if (reach - queue[0]) * d > 0:
                 reach = queue[0]
-            anchor.update({"dir": d, "pos": reach, "cruising_from": floor + 0.5 * d})
+            anchor.update({"dir": d, "pos": reach, "reach": reach,
+                           "cruising_from": floor + 0.5 * d})
         return anchor
 
     def replan(self, waiting):
