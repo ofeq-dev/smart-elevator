@@ -2,10 +2,9 @@
 
 import csv
 import math
-from typing import Any
 
 
-def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
+def score(rows):
     """Score elevator output rows and return metrics."""
     if not rows:
         return {
@@ -21,8 +20,8 @@ def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
             'stops': {},
         }
 
-    passengers: dict[str, dict] = {}
-    all_elevators: set[str] = set()
+    passengers = {}
+    all_elevators = set()
 
     for row in rows:
         request_id = row['request_id']
@@ -56,16 +55,17 @@ def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
     served = sum(1 for p in passengers.values() if p['dropoff_time'] is not None)
     re_requests = sum(1 for row in rows if row['event'] == 'ASSIGN') - requested
 
-    elevator_stops: dict[str, set[tuple]] = {eid: set() for eid in all_elevators}
+    elevator_stops = {eid: set() for eid in all_elevators}
     for row in rows:
         if row['event'] in ('PICKUP', 'DROPOFF'):
-            elevator_stops[row['elevator_id']].add((row['elevator_id'], row['floor']))
+            # One Stop = one (elevator, floor, time) among PICKUP/DROPOFF rows (contract §12).
+            elevator_stops[row['elevator_id']].add((row['floor'], row['time_s']))
 
     stops = {eid: len(stops_set) for eid, stops_set in elevator_stops.items()}
 
-    journeys: list[float] = []
-    waits: list[float] = []
-    transits: list[float] = []
+    journeys = []
+    waits = []
+    transits = []
 
     for p in passengers.values():
         if p['dropoff_time'] is None:
@@ -125,7 +125,7 @@ def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def score_file(path: str) -> dict[str, Any]:
+def score_file(path):
     """Read a CSV file and return metrics."""
     rows = []
     with open(path, newline='') as f:

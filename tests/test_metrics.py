@@ -114,5 +114,18 @@ class TestMetrics(unittest.TestCase):
         self.assertEqual(result['journey_p90'], 9)
 
 
+class StopCountTest(unittest.TestCase):
+    def test_returning_to_a_floor_is_a_new_stop(self):
+        from elevator.metrics import score
+        def r(rid, t, src, dst, eid, event, floor):
+            return {"request_id": rid, "time_s": t, "src": src, "dst": dst,
+                    "elevator_id": eid, "event": event, "floor": floor}
+        rows = [r("R1", 0.0, 0, 5, "E1", "ASSIGN", 0), r("R1", 2.0, 0, 5, "E1", "PICKUP", 0),
+                r("R1", 10.0, 0, 5, "E1", "DROPOFF", 5),
+                r("R2", 0.0, 0, 5, "E1", "ASSIGN", 0), r("R2", 30.0, 0, 5, "E1", "PICKUP", 0),
+                r("R2", 40.0, 0, 5, "E1", "DROPOFF", 5)]
+        self.assertEqual(score(rows)["stops"], {"E1": 4})
+
+
 if __name__ == '__main__':
     unittest.main()
