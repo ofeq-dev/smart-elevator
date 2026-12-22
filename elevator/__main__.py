@@ -2,7 +2,7 @@
 import argparse
 import sys
 
-from elevator import contract_io, remote, viewer
+from elevator import contract_io, metrics, remote, viewer
 from elevator.core.allocators import EtaAllocator, EtdAllocator, NearestAllocator
 from elevator.simulator import simulate
 
@@ -41,6 +41,49 @@ def cmd_simulate(args):
         lat = sorted(allocator.latencies_s)
         print("latency per request: mean %.1f ms, max %.1f ms (simulation clock paused)"
               % (1000 * sum(lat) / len(lat), 1000 * lat[-1]))
+
+
+def parse_method(spec):
+    """'etd' or 'etd:2' (ETD with wait weight 2) -> (display name, allocator)."""
+    name, _, alpha = spec.partition(":")
+    if alpha:
+        if name != "etd":
+            raise SystemExit("only etd takes a wait weight: %r" % spec)
+        return "etd α=%s" % alpha, make_allocator("etd", float(alpha))
+    return name, make_allocator(name)
+
+
+def format_table(results):
+    """results: list of (name, metrics.score dict) -> aligned text table."""
+    def num(x):
+        return "-" if x is None else "%.1f" % x
+    header = ["method", "served", "journey mean", "p90", "max", "wait mean", "transit mean",
+              "re-requests", "stops"]
+    rows = [header]
+    for name, m in results:
+        rows.append([name, "%d/%d" % (m["served"], m["requested"]), num(m["journey_mean"]),
+                     num(m["journey_p90"]), num(m["journey_max"]), num(m["wait_mean"]),
+                     num(m["transit_mean"]), str(m["re_requests"]), str(sum(m["stops"].values()))])
+    widths = [max(len(r[i]) for r in rows) for i in range(len(header))]
+    return "\n".join("  ".join(c.ljust(w) if i == 0 else c.rjust(w)
+                                for i, (c, w) in enumerate(zip(r, widths))) for r in rows)
+
+
+def cmd_compare(args):
+    config = contract_io.load_config(args.config)
+    requests = contract_io.read_requests(args.requests, config)
+    runs, results = [], []
+    for spec in args.methods.split(","):
+        name, allocator = parse_method(spec.strip())
+        run = simulate(config, requests, allocator)
+        runs.append((name, run))
+        results.append((name, metrics.score(run.rows)))
+    print("%d requests, %s; times in seconds (journey = first call to arrival)"
+          % (len(requests), config["building"]["name"]))
+    print(format_table(results))
+    if args.html:
+        viewer.write_html(args.html, config, runs)
+        print("race -> %s" % args.html)
 
 
 def cmd_validate(args):
@@ -85,6 +128,14 @@ def main(argv=None):
     p.add_argument("--out", required=True, help="where to write the contract output.csv")
     p.add_argument("--html", help="also write a self-contained replay page")
     p.set_defaults(run=cmd_simulate)
+
+    p = sub.add_parser("compare", help="run several methods on the same requests")
+    p.add_argument("--config", required=True, help="contract config.json")
+    p.add_argument("--requests", required=True, help="contract requests.csv")
+    p.add_argument("--methods", default="nearest,eta,etd",
+                   help="comma-separated; etd:2 is ETD with wait weight 2")
+    p.add_argument("--html", help="write the race replay page")
+    p.set_defaults(run=cmd_compare)
 
     p = sub.add_parser("serve", help="serve an Allocator over TCP (the ESP32 protocol)")
     p.add_argument("--method", default="etd", help="allocation method: %s" % ", ".join(METHODS))

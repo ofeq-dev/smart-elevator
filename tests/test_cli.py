@@ -54,5 +54,26 @@ class SimulateCommandTest(unittest.TestCase):
         self.assertIn("psychic", result.stderr)
 
 
+class CompareCommandTest(unittest.TestCase):
+    def test_compare_prints_one_row_per_method_and_writes_the_race(self):
+        with tempfile.TemporaryDirectory() as d:
+            requests = os.path.join(d, "requests.csv")
+            with open(requests, "w", newline="") as f:
+                f.write("request_id,time_s,src,dst\n" + "".join(
+                    "R%d,%d.00,0,%d\n" % (i, i, 5 + i % 10) for i in range(1, 30)))
+            html = os.path.join(d, "race.html")
+            result = run_cli("compare", "--config", EXAMPLE_CONFIG, "--requests", requests,
+                             "--methods", "nearest,eta,etd,etd:2", "--html", html)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            lines = result.stdout.splitlines()
+            for name in ("nearest", "eta", "etd", "etd α=2"):
+                self.assertTrue(any(l.startswith(name + " ") for l in lines), (name, lines))
+            self.assertIn("journey", result.stdout)
+            with open(html, encoding="utf-8") as f:
+                page = f.read()
+            for name in ("nearest", "eta", "etd α=2"):
+                self.assertIn('"name":"%s"' % name, page)
+
+
 if __name__ == "__main__":
     unittest.main()

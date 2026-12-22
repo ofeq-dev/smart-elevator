@@ -72,7 +72,7 @@ def build_payload(config, runs):
 
 def write_html(path, config, runs):
     """Write the replay page for one or more (method name, Run) pairs."""
-    data = json.dumps(build_payload(config, runs), separators=(",", ":"))
+    data = json.dumps(build_payload(config, runs), separators=(",", ":"), ensure_ascii=False)
     data = data.replace("</", "<\\/")
     title = "Elevator race: %s" % config["building"]["name"]
     page = PAGE.replace("__TITLE__", _escape(title)).replace("__DATA__", data)
