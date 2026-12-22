@@ -56,6 +56,7 @@ class ElevatorModelTest(unittest.TestCase):
 
     def setUp(self):
         self.eta = EtaAllocator()
+        self.eta.record_predictions = True
         self.eta.configure(config(elevator("E1")))
 
     def send(self, *messages):
@@ -91,6 +92,17 @@ class ElevatorModelTest(unittest.TestCase):
         self.assertEqual(predicted["R1"]["pickup"], 14.0)
 
 
+class PredictionLogTest(unittest.TestCase):
+    def test_no_per_request_history_unless_asked(self):
+        # The ESP32 has about 100 KB of heap; a log that grows with every Request runs it out.
+        allocator = EtaAllocator()
+        allocator.configure(config(elevator("E1")))
+        for i in range(50):
+            allocator.on_state(state("E1", float(i), 0, []))
+            allocator.allocate(request("R%d" % i, float(i), 0, 5))
+        self.assertEqual(allocator.predicted, {})
+
+
 class PredictionAccuracyTest(unittest.TestCase):
     """ADR 0005: from contract reports alone, predicted Pick-ups track the simulator's."""
 
@@ -110,6 +122,7 @@ class PredictionAccuracyTest(unittest.TestCase):
                 src, dst = rng.sample(range(16), 2)
             reqs.append(request("R%d" % (i + 1), round(t, 2), src, dst))
         allocator = EtaAllocator()
+        allocator.record_predictions = True
         out = simulate(cfg, reqs, allocator)
         actual = {r["request_id"]: r["time_s"] for r in out.rows if r["event"] == "PICKUP"}
         errors = [actual[rid] - allocator.predicted[rid]["pickup"] for rid in actual]

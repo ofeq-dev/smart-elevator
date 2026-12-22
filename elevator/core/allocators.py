@@ -40,7 +40,13 @@ class Allocator:
 
 class ModelAllocator(Allocator):
     """An Allocator that keeps its own model of every Elevator (ADR 0005) and costs each
-    candidate by predicting its Plan with the new Request added."""
+    candidate by predicting its Plan with the new Request added.
+
+    Set record_predictions = True to keep each Request's predicted Pick-up and Drop-off in
+    self.predicted (a diagnostic). It is off by default: the log grows with every Request,
+    and the ESP32 has about 100 KB of heap."""
+
+    record_predictions = False
 
     def configure(self, config):
         Allocator.configure(self, config)
@@ -61,8 +67,9 @@ class ModelAllocator(Allocator):
                 best = (c, e, plan, prediction)
         _, e, plan, prediction = best
         self.models[e].commit(request, plan)
-        self.predicted[rid] = {"elevator_id": e, "pickup": prediction.pickup[rid],
-                               "dropoff": prediction.dropoff[rid]}
+        if self.record_predictions:
+            self.predicted[rid] = {"elevator_id": e, "pickup": prediction.pickup[rid],
+                                   "dropoff": prediction.dropoff[rid]}
         return {"request_id": rid, "elevator_id": e}
 
 
