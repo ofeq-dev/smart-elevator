@@ -1,5 +1,6 @@
 """Command line: python -m elevator <command> ..."""
 import argparse
+import subprocess
 import sys
 
 from elevator import contract_io, generator, metrics, remote, viewer
@@ -109,6 +110,29 @@ def cmd_serve(args):
         server.close()
 
 
+def cmd_deploy(args):
+    import os
+    import shutil
+    from elevator import deploy
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    missing = deploy.missing(root)
+    for name in missing:
+        sys.stderr.write("missing %s: copy firmware/wifi_secrets.example.py to it and fill "
+                         "in your Wi-Fi network\n" % name)
+    cmds = deploy.commands(args.port, root)
+    if args.dry_run:
+        print("\n".join(" ".join(c) for c in cmds))
+        return
+    if missing:
+        sys.exit(1)
+    if not shutil.which("mpremote"):
+        sys.exit("mpremote not found: pip install mpremote")
+    deploy.run(cmds, root)
+    print("deployed %d files to %s; open the serial console (mpremote connect %s repl) "
+          "to read the board's IP address" % (len(deploy.board_files(root)), args.port,
+                                                args.port))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m elevator",
                                      description="Smart elevator allocation (class contract).")
@@ -165,6 +189,11 @@ def main(argv=None):
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=3333)
     p.set_defaults(run=cmd_serve)
+
+    p = sub.add_parser("deploy", help="copy the firmware to an ESP32 with mpremote")
+    p.add_argument("--port", required=True, help="the board's serial port, e.g. /dev/ttyUSB0")
+    p.add_argument("--dry-run", action="store_true", help="print the commands, run nothing")
+    p.set_defaults(run=cmd_deploy)
     args = parser.parse_args(argv)
     try:
         args.run(args)
@@ -173,6 +202,8 @@ def main(argv=None):
         sys.exit(1)
     except remote.RemoteError as e:
         sys.exit("remote error: %s" % e)
+    except subprocess.CalledProcessError as e:
+        sys.exit("deploy failed: %s" % " ".join(e.cmd))
 
 
 if __name__ == "__main__":

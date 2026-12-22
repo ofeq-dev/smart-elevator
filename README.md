@@ -60,6 +60,9 @@ python3 -m elevator serve --method etd --port 3333 &
 python3 -m elevator simulate --config scenarios/office.config.json --requests out/requests.csv \
     --remote 127.0.0.1:3333 --out out/output-remote.csv
 
+# on an ESP32 (see firmware/README.md): deploy, then simulate --remote <board-ip>:3333
+python3 -m elevator deploy --port /dev/ttyUSB0 --dry-run
+
 # regenerate the results tables (about 30 s)
 python3 -m elevator benchmark --out out/tables.md
 
@@ -76,7 +79,7 @@ python3 -m unittest discover -s tests -t .
 | 7. Request list and generator | `generate` command; [DESIGN.md § Simulation parameters](docs/DESIGN.md#simulation-parameters-item-6) |
 | 8. Simulation and GUI | `simulate`, `compare --html` |
 | 9. Testing strategy | [docs/TESTING.md](docs/TESTING.md) |
-| 11. ESP32 | [DESIGN.md § ESP32 design](docs/DESIGN.md#esp32-design-item-11). The PC side and the protocol are done; the board is pending. |
+| 11. ESP32 | [DESIGN.md § ESP32 design](docs/DESIGN.md#esp32-design-item-11); setup, flashing and deploy in [firmware/README.md](firmware/README.md). The firmware is written and tested on the PC; the hardware run is pending the board. |
 | 12. Conclusion | [docs/RESULTS.md](docs/RESULTS.md) |
 | Vocabulary and decisions | [GLOSSARY.md](GLOSSARY.md), [docs/adr/](docs/adr/) |
 | Research and focus paper | [docs/RESEARCH.md](docs/RESEARCH.md) |
@@ -94,5 +97,7 @@ python3 -m unittest discover -s tests -t .
 | `elevator/viewer.py` | The GUI: a self-contained HTML race replay |
 | `elevator/remote.py` | Remote allocator over TCP, and a loopback server |
 | `elevator/benchmark.py` | The benchmark behind the results |
+| `elevator/deploy.py` | Copies the firmware to an ESP32 (`deploy` command) |
+| `firmware/` | ESP32 boot script and TCP server ([README](firmware/README.md)) |
 | `scenarios/` | Our office building |
 | `tests/` | `unittest` suite |

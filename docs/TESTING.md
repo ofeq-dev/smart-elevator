@@ -79,6 +79,13 @@ and **Collective control**, for example, are tested through seams 1 and 2.
 with weights, remote, `--html`) and `compare` as subprocesses, and check exit codes and the
 files they write.
 
+### 5. Firmware (no board needed)
+| Test | Expectation |
+|---|---|
+| `test_firmware` | `firmware/server.py` uses only what MicroPython has. Under CPython and the MicroPython Unix port, a simulation through it is identical to the local run. Each connection gets a fresh **Allocator**. |
+| `test_firmware_main` | Against a fake `network` module, the boot script activates the station interface, turns modem sleep off *before* connecting, and skips `connect` if already joined. It polls every 0.25 s and gives up after 20 s, naming the network. It prints `<ip>:3333` but never the password, and serves only once Wi-Fi is up. The real `wifi_secrets.py` is git-ignored. |
+| `test_deploy` | The board gets exactly `elevator/__init__.py`, every `elevator/core/*.py`, `server.py`, `wifi_secrets.py` and `main.py`, with `main.py` last. The `mpremote` commands are exact. A failed `mkdir` is tolerated and a failed copy is not. `deploy --dry-run` prints them. |
+
 ## Beyond unit tests
 - **Benchmark** ([RESULTS.md](RESULTS.md)): 2 buildings × 5 **Traffic profiles** × 5 seeds
   × 4 methods, scored from `output.csv`. This answers whether ETD is actually better.
@@ -86,4 +93,4 @@ files they write.
   message. Another team's config, requests, output or **Allocator** can be dropped in, and the
   same tests apply.
 - **ESP32** (when the board arrives): the hardware-in-the-loop run must give the same
-  `output.csv` as the PC run.
+  `output.csv` as the PC run ([firmware/README.md § 5](../firmware/README.md#5-check-the-board-matches-the-pc)).
