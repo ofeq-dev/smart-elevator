@@ -2,7 +2,7 @@
 import argparse
 import sys
 
-from elevator import contract_io
+from elevator import contract_io, remote
 from elevator.core.allocators import EtaAllocator, EtdAllocator, NearestAllocator
 from elevator.simulator import simulate
 
@@ -18,12 +18,36 @@ def make_allocator(name, wait_weight=1.0, ride_weight=1.0):
 
 
 def cmd_simulate(args):
-    allocator = make_allocator(args.method, args.wait_weight, args.ride_weight)
+    if args.remote:
+        host, _, port = args.remote.rpartition(":")
+        allocator = remote.RemoteAllocator(host, int(port), timeout_s=args.timeout)
+        method = "remote allocator at %s" % args.remote
+    else:
+        allocator = make_allocator(args.method, args.wait_weight, args.ride_weight)
+        method = args.method
     config = contract_io.load_config(args.config)
     requests = contract_io.read_requests(args.requests)
-    rows = simulate(config, requests, allocator).rows
+    try:
+        rows = simulate(config, requests, allocator).rows
+    finally:
+        if args.remote:
+            allocator.close()
     contract_io.write_output(args.out, rows)
-    print("simulated %d requests with %s -> %s" % (len(requests), args.method, args.out))
+    print("simulated %d requests with %s -> %s" % (len(requests), method, args.out))
+    if args.remote and allocator.latencies_s:
+        lat = sorted(allocator.latencies_s)
+        print("latency per request: mean %.1f ms, max %.1f ms (simulation clock paused)"
+              % (1000 * sum(lat) / len(lat), 1000 * lat[-1]))
+
+
+def cmd_serve(args):
+    server = remote.Server(lambda: make_allocator(args.method, args.wait_weight,
+                                                  args.ride_weight), args.host, args.port)
+    print("serving %s on %s:%d (Ctrl+C to stop)" % (args.method, args.host, server.port))
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        server.close()
 
 
 def main(argv=None):
@@ -38,13 +62,26 @@ def main(argv=None):
                    help="ETD: weight of the new Passenger's waiting time (alpha)")
     p.add_argument("--ride-weight", type=float, default=1.0,
                    help="ETD: weight of the new Passenger's transit time (beta)")
+    p.add_argument("--remote", metavar="HOST:PORT",
+                   help="use a remote Allocator (e.g. the ESP32) instead of --method")
+    p.add_argument("--timeout", type=float, default=5.0, help="remote reply timeout, seconds")
     p.add_argument("--out", required=True, help="where to write the contract output.csv")
     p.set_defaults(run=cmd_simulate)
+
+    p = sub.add_parser("serve", help="serve an Allocator over TCP (the ESP32 protocol)")
+    p.add_argument("--method", default="etd", help="allocation method: %s" % ", ".join(METHODS))
+    p.add_argument("--wait-weight", type=float, default=1.0)
+    p.add_argument("--ride-weight", type=float, default=1.0)
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=3333)
+    p.set_defaults(run=cmd_serve)
     args = parser.parse_args(argv)
     try:
         args.run(args)
     except contract_io.ContractError as e:
         sys.exit("contract error: %s" % e)
+    except remote.RemoteError as e:
+        sys.exit("remote error: %s" % e)
 
 
 if __name__ == "__main__":
