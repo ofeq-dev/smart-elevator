@@ -250,6 +250,15 @@ def format_time(t):
     return "%.2f" % t
 
 
+def write_requests(path, requests):
+    """Write a contract requests.csv (rows already sorted by time_s, then request_id)."""
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(REQUESTS_HEADER)
+        for r in requests:
+            w.writerow([r["request_id"], format_time(r["time_s"]), r["src"], r["dst"]])
+
+
 def write_output(path, rows):
     """Write contract output.csv rows (already in output order)."""
     with open(path, "w", encoding="utf-8", newline="") as f:

@@ -38,6 +38,15 @@ class ContractIoTest(unittest.TestCase):
         with self.assertRaises(contract_io.ContractError):
             contract_io.read_requests(p)
 
+    def test_requests_round_trip(self):
+        reqs = [{"request_id": "R1", "time_s": 3.1, "src": 0, "dst": 7},
+                {"request_id": "R2", "time_s": 9.85, "src": 0, "dst": 12}]
+        p = self.path("requests.csv")
+        contract_io.write_requests(p, reqs)
+        with open(p, "rb") as f:
+            self.assertEqual(f.read(), b"request_id,time_s,src,dst\nR1,3.10,0,7\nR2,9.85,0,12\n")
+        self.assertEqual(contract_io.read_requests(p), reqs)
+
     def test_output_is_written_exactly_in_contract_form(self):
         rows = [
             {"request_id": "R1", "time_s": 3.1, "src": 0, "dst": 7, "elevator_id": "E1",
