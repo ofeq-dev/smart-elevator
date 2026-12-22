@@ -31,7 +31,9 @@ def serve_forever(sock, make_allocator):
 
 def handle(conn, allocator):
     service = AllocatorService(allocator)
-    stream = conn.makefile("rwb", 0)
+    # MicroPython sockets read lines themselves; its makefile() is a second object on the same
+    # fd, and finalising it closes the connection mid-run. CPython sockets need makefile().
+    stream = conn if hasattr(conn, "readline") else conn.makefile("rwb", 0)
     try:
         while True:
             line = stream.readline()
