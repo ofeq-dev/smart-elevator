@@ -12,11 +12,12 @@ ALLOWED = {"math", "json", "random"}  # plus elevator.core.*
 FORBIDDEN = {"dataclasses", "typing", "abc", "enum", "functools", "itertools", "__future__"}
 
 
-def _allowed(module):
-    return module in ALLOWED or module == "elevator.core" or module.startswith("elevator.core.")
+def _allowed(module, extra=()):
+    return (module in ALLOWED or module in extra or module == "elevator.core"
+            or module.startswith("elevator.core."))
 
 
-def problems_in(source, name="<source>"):
+def problems_in(source, name="<source>", extra_allowed=()):
     """Constructs MicroPython lacks or our core rules forbid, as 'name:line: problem'."""
     found = []
     for node in ast.walk(ast.parse(source)):
@@ -30,7 +31,7 @@ def problems_in(source, name="<source>"):
         for m in modules:
             if m.split(".")[0] in FORBIDDEN:
                 found.append("%s:%d: %s is not available on MicroPython" % (name, line, m))
-            elif not _allowed(m):
+            elif not _allowed(m, extra_allowed):
                 found.append("%s:%d: import %s (allowed: %s, elevator.core.*)"
                              % (name, line, m, ", ".join(sorted(ALLOWED))))
         if isinstance(node, (ast.FunctionDef, ast.Lambda)):
