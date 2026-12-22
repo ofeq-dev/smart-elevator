@@ -45,7 +45,8 @@ class DirectionTest(unittest.TestCase):
             t += rng.uniform(0.0, 4.0)
             src, dst = rng.sample(range(0, 11), 2)
             reqs.append(request("R%d" % (i + 1), round(t, 2), src, dst))
-        run = one_car(*reqs)
+        big = elevator(max_persons=40, max_weight_kg=3000)  # Capacity is not under test here
+        run = simulate(config(big), reqs, NearestAllocator())
         # Every on-board Passenger is carried towards their destination: between PICKUP and
         # DROPOFF the Elevator never visits a floor beyond dst or behind src.
         stops = run.trace["E1"]["stops"]
@@ -133,8 +134,10 @@ def busy_requests(n, floors, seed, gap=3.0):
 
 class ManyElevatorsTest(unittest.TestCase):
     def test_every_passenger_is_dropped_off_including_with_an_express_elevator(self):
-        cfg = config(elevator("E1", floors={"min": -2, "max": 20}, boarding=(1.2, 0.3, 0.3)),
-                     elevator("E2", floors=[0] + list(range(10, 21)), initial_floor=10),
+        roomy = {"max_persons": 40, "max_weight_kg": 3000}  # Capacity is not under test here
+        cfg = config(elevator("E1", floors={"min": -2, "max": 20}, boarding=(1.2, 0.3, 0.3),
+                              **roomy),
+                     elevator("E2", floors=[0] + list(range(10, 21)), initial_floor=10, **roomy),
                      floors={"min": -2, "max": 20}, seed=9)
         floors = list(range(-2, 21))
         reqs = []
@@ -164,9 +167,9 @@ class TraceTest(unittest.TestCase):
         self.assertEqual(trace["moves"], [{"start_s": 6.0, "end_s": 12.0, "from": 0, "to": 5}])
         self.assertEqual(trace["stops"], [
             {"floor": 0, "arrive_s": 0.0, "open_s": 2.0, "close_s": 6.0,
-             "boarded": ["R1", "R2"], "alighted": []},
+             "boarded": ["R1", "R2"], "alighted": [], "left_behind": []},
             {"floor": 5, "arrive_s": 12.0, "open_s": 14.0, "close_s": 18.0,
-             "boarded": [], "alighted": ["R1", "R2"]},
+             "boarded": [], "alighted": ["R1", "R2"], "left_behind": []},
         ])
 
 

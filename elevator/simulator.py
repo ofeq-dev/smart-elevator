@@ -1,7 +1,9 @@
 """Event-driven building simulator. Talks to the Allocator only through contract messages."""
+import heapq
 import math
 import random
 
+from elevator.core.capacity import capacity
 from elevator.core.floors import served_floors
 from elevator.core.kinematics import decel_start, distance_at, travel_time
 from elevator.core.route import plan_stops
@@ -27,6 +29,7 @@ class _Elevator:
         self.serves = served_floors(spec["floors"])
         self.v = spec["max_speed_floors_per_s"]
         self.a = spec["acceleration_floors_per_s2"]
+        self.capacity = capacity(spec)
         self.floor = spec["initial_floor"]
         self.dir = 0
         self.phase = "idle"
@@ -99,7 +102,9 @@ class _Elevator:
         elif self.phase in ("dwell", "closing") and src == self.floor:
             plan = self.replan(t)
             if plan and plan[0].floor == self.floor and pid in plan[0].pick:
-                if self.phase == "dwell":
+                if len(self.onboard) >= self.capacity:
+                    self.stop_record["left_behind"].append(pid)
+                elif self.phase == "dwell":
                     self.board(pid, t)
                     self.next_t += self.boarding_time(pid)
                 else:
@@ -138,7 +143,7 @@ class _Elevator:
     def open(self, t):
         self.phase, self.next_t = "opening", t + self.spec["door_open_s"]
         self.stop_record = {"floor": self.floor, "arrive_s": t, "open_s": None, "close_s": None,
-                            "boarded": [], "alighted": []}
+                            "boarded": [], "alighted": [], "left_behind": []}
 
     def board(self, pid, t):
         for item in self.waiting:
@@ -148,10 +153,6 @@ class _Elevator:
         self.onboard.append(pid)
         self.stop_record["boarded"].append(pid)
         self.sim.log(pid, t, self.id, "PICKUP", self.floor)
-
-    def advance_to(self, t):
-        while self.next_t is not None and self.next_t <= t:
-            self.end_phase(self.next_t)
 
     def end_phase(self, now):
         if self.phase == "moving":
@@ -177,8 +178,11 @@ class _Elevator:
                 dwell += self.boarding_time(pid)
             if stop is not None:
                 for pid in stop.pick:
-                    self.board(pid, now)
-                    dwell += self.boarding_time(pid)
+                    if len(self.onboard) < self.capacity:
+                        self.board(pid, now)
+                        dwell += self.boarding_time(pid)
+                    elif pid not in self.stop_record["left_behind"]:
+                        self.stop_record["left_behind"].append(pid)
                 self.dir = stop.leave_dir
             self.replan(now)
             self.phase, self.next_t = "dwell", now + dwell
@@ -186,55 +190,87 @@ class _Elevator:
             self.phase, self.next_t = "closing", now + self.spec["door_close_s"]
             self.closing_from = now
         elif self.phase == "closing":
-            self.stop_record["close_s"] = now
-            self.trace["stops"].append(self.stop_record)
+            record = self.stop_record
+            record["close_s"] = now
+            self.trace["stops"].append(record)
             self.stop_record = None
+            left = [w for w in self.waiting if w[0] in record["left_behind"]]
+            for item in left:
+                self.waiting.remove(item)
             self.depart_or_open(now)
+            for pid, _, _ in left:
+                self.sim.re_request(pid, now)
 
 
 class _Simulation:
     def __init__(self, config, requests, allocator):
         self.config = config
-        self.requests = requests
         self.allocator = allocator
         self.rows = []
-        self.by_id = {r["request_id"]: r for r in requests}
+        self.by_id = {}
+        self.passenger = {}  # request id -> the Passenger's first request id
+        self.count = {}  # Passenger -> number of Requests so far
+        self.pending = []  # heap of (time_s, seq, request)
+        self.seq = 0
         rng = random.Random(config["seed"])
         # ADR 0004: one standard-normal draw per Passenger, in first-Request order.
-        self.draws = {r["request_id"]: rng.normalvariate(0.0, 1.0) for r in requests}
+        self.draws = {}
+        for r in requests:
+            self.draws[r["request_id"]] = rng.normalvariate(0.0, 1.0)
+            self.passenger[r["request_id"]] = r["request_id"]
+            self.count[r["request_id"]] = 1
+            self.push(r)
         self.elevators = [_Elevator(e, self) for e in config["building"]["elevators"]]
         self.index = {e.id: e for e in self.elevators}
+
+    def push(self, r):
+        self.by_id[r["request_id"]] = r
+        heapq.heappush(self.pending, (r["time_s"], self.seq, r))
+        self.seq += 1
+
+    def re_request(self, rid, t):
+        """ADR 0003: a Passenger left behind calls again with id <first>.<k>."""
+        first = self.passenger[rid]
+        self.count[first] += 1
+        new_id = "%s.%d" % (first, self.count[first])
+        self.passenger[new_id] = first
+        old = self.by_id[rid]
+        self.push({"request_id": new_id, "time_s": t, "src": old["src"], "dst": old["dst"]})
 
     def dst(self, rid):
         return self.by_id[rid]["dst"]
 
     def draw(self, rid):
-        return self.draws[rid]
+        return self.draws[self.passenger[rid]]
 
     def log(self, rid, t, eid, event, floor):
         r = self.by_id[rid]
         self.rows.append({"request_id": rid, "time_s": t, "src": r["src"], "dst": r["dst"],
                           "elevator_id": eid, "event": event, "floor": floor})
 
-    def advance_to(self, t):
-        for e in self.elevators:
-            e.advance_to(t)
-
     def run(self):
         self.allocator.configure(self.config)
-        for r in self.requests:
-            t = r["time_s"]
-            self.advance_to(t)
-            for e in self.elevators:
-                self.allocator.on_state(e.state(t))
-            response = self.allocator.allocate(dict(r))
-            e = self.check(r, response)
-            self.log(r["request_id"], t, e.id, "ASSIGN", r["src"])
-            e.assign(r["request_id"], r["src"], r["dst"], t)
-        self.advance_to(float("inf"))
+        while True:
+            busy = [e for e in self.elevators if e.next_t is not None]
+            nxt = min(busy, key=lambda e: e.next_t) if busy else None
+            if self.pending and (nxt is None or self.pending[0][0] < nxt.next_t):
+                self.handle(heapq.heappop(self.pending)[2])
+            elif nxt is not None:
+                nxt.end_phase(nxt.next_t)
+            else:
+                break
         self.rows.sort(key=lambda row: (row["time_s"], EVENT_ORDER[row["event"]],
                                         row["request_id"]))
         return Run(self.rows, {e.id: e.trace for e in self.elevators})
+
+    def handle(self, r):
+        t = r["time_s"]
+        for e in self.elevators:
+            self.allocator.on_state(e.state(t))
+        response = self.allocator.allocate(dict(r))
+        e = self.check(r, response)
+        self.log(r["request_id"], t, e.id, "ASSIGN", r["src"])
+        e.assign(r["request_id"], r["src"], r["dst"], t)
 
     def check(self, request, response):
         e = self.index.get(response.get("elevator_id"))
