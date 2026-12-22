@@ -109,5 +109,20 @@ class TestGenerator(unittest.TestCase):
         self.assertIn("unknown", str(cm.exception).lower())
 
 
+class ContractOrderTest(unittest.TestCase):
+    def test_busy_output_passes_the_contract_checks_even_with_tied_times(self):
+        import os, tempfile
+        from elevator import contract_io
+        from elevator.generator import generate, write
+        cfg = config(elevator())
+        cfg["building"]["metadata"] = {"lobby_floor": 0, "occupants": 600}
+        # About ten arrivals per 0.01 s: R9 and R10 share a time, and "R10" < "R9".
+        reqs = generate(cfg, "lunch", 2, per_minute=60000)
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "requests.csv")
+            write(p, reqs)
+            self.assertEqual(len(contract_io.read_requests(p, cfg)), len(reqs))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -94,7 +94,9 @@ def generate(config, profile, duration_s, rate_pct=None, per_minute=None):
     # Number requests and sort
     for i, r in enumerate(requests):
         r["request_id"] = "R%d" % (i + 1)
-
+    # The contract orders rows by time_s, then request_id as text: with times rounded to
+    # 0.01 s, R10 can share a time with R9 and must come first.
+    requests.sort(key=lambda r: (r["time_s"], r["request_id"]))
     return requests
 
 

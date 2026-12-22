@@ -2,7 +2,7 @@
 import argparse
 import sys
 
-from elevator import contract_io, metrics, remote, viewer
+from elevator import contract_io, generator, metrics, remote, viewer
 from elevator.core.allocators import EtaAllocator, EtdAllocator, NearestAllocator
 from elevator.simulator import simulate
 
@@ -86,6 +86,19 @@ def cmd_compare(args):
         print("race -> %s" % args.html)
 
 
+def cmd_generate(args):
+    config = contract_io.load_config(args.config)
+    try:
+        requests = generator.generate(config, args.profile, args.duration,
+                                      rate_pct=None if args.per_minute else args.rate_pct,
+                                      per_minute=args.per_minute)
+    except ValueError as e:
+        raise SystemExit("generate: %s" % e)
+    generator.write(args.out, requests)
+    print("generated %d requests (%s, %g s, seed %d) -> %s"
+          % (len(requests), args.profile, args.duration, config["seed"], args.out))
+
+
 def cmd_validate(args):
     config = contract_io.load_config(args.config)
     checked = args.config
@@ -113,6 +126,17 @@ def main(argv=None):
     p.add_argument("--config", required=True, help="contract config.json")
     p.add_argument("--requests", help="contract requests.csv, checked against the config")
     p.set_defaults(run=cmd_validate)
+
+    p = sub.add_parser("generate", help="generate a requests.csv from a traffic profile")
+    p.add_argument("--config", required=True, help="contract config.json (its seed is used)")
+    p.add_argument("--profile", default="workday",
+                   help="up_peak, lunch, down_peak, interfloor or workday")
+    p.add_argument("--duration", type=float, default=3600.0, help="seconds of traffic")
+    p.add_argument("--rate-pct", type=float, default=12.0,
+                   help="arrivals as %% of occupants per 5 minutes")
+    p.add_argument("--per-minute", type=float, help="arrivals per minute (overrides --rate-pct)")
+    p.add_argument("--out", required=True, help="where to write requests.csv")
+    p.set_defaults(run=cmd_generate)
 
     p = sub.add_parser("simulate", help="run a request list through the building")
     p.add_argument("--config", required=True, help="contract config.json")

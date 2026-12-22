@@ -54,6 +54,33 @@ class SimulateCommandTest(unittest.TestCase):
         self.assertIn("psychic", result.stderr)
 
 
+class GenerateCommandTest(unittest.TestCase):
+    def test_generate_writes_a_valid_request_list(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "requests.csv")
+            result = run_cli("generate", "--config", EXAMPLE_CONFIG, "--profile", "up_peak",
+                             "--duration", "600", "--out", out)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            check = run_cli("validate", "--config", EXAMPLE_CONFIG, "--requests", out)
+            self.assertEqual(check.returncode, 0, check.stderr)
+
+    def test_missing_occupants_needs_per_minute(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = os.path.join(d, "c.json")
+            import json
+            with open(EXAMPLE_CONFIG) as f:
+                data = json.load(f)
+            del data["building"]["metadata"]["occupants"]
+            with open(cfg, "w") as f:
+                json.dump(data, f)
+            out = os.path.join(d, "r.csv")
+            result = run_cli("generate", "--config", cfg, "--out", out)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("--per-minute", result.stderr)
+            self.assertEqual(run_cli("generate", "--config", cfg, "--per-minute", "5",
+                                     "--out", out).returncode, 0)
+
+
 class CompareCommandTest(unittest.TestCase):
     def test_compare_prints_one_row_per_method_and_writes_the_race(self):
         with tempfile.TemporaryDirectory() as d:
