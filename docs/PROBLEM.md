@@ -91,8 +91,11 @@ that floor.
   advance. Methods are compared by simulation on identical **Requests** and seeds.
 - **Interacting decisions**: adding a **Request** to an **Elevator** can delay everyone already
   assigned to it. ETD prices this as the **Delay to others**. ETA and **Nearest** ignore it.
-- **Cost per Request**: evaluating one candidate means planning and predicting its **Plan**,
-  O(S + P) for S **Stops** and P **Passengers**. A **Request** costs O(E · (S + P)).
+- **Cost per Request**: evaluating one candidate means planning its **Plan** by **Collective
+  control** and walking it to predict times. With P **Passengers** assigned to that **Elevator**,
+  planning rescans them for each **Stop** it places, which is O(P²). A **Request** costs
+  O(E · P²). P stays small in practice (at most a few dozen per **Elevator**), so a busy run
+  of 500 **Requests** on 4 **Elevators** allocates in well under a second.
 
 ## References
 1. R. Smith, R. Peters, "ETD Algorithm with Destination Dispatch and Booster Options,"
