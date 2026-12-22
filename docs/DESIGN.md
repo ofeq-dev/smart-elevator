@@ -50,8 +50,26 @@ flowchart LR
   three methods as a local **Allocator**.
 - **Timing:** the simulator is event-driven, so its clock does not move while it waits for a
   reply. Link latency cannot change the results. Latency is measured and printed separately.
-- **Testing without the board:** `python -m elevator serve` runs the same service on the PC.
-  A loopback test shows the remote run's output is identical to the local run.
+- **Firmware** ([`firmware/`](../firmware/README.md)):
+  - `main.py` is the boot script. It joins Wi-Fi as a station, sets `pm=PM_NONE` (modem sleep
+    off), and prints the IP address.
+  - It then hands over to `server.py`, the TCP loop. Each connection gets a fresh
+    `EtdAllocator`.
+  - Credentials live in a git-ignored `wifi_secrets.py`. It is not named `secrets.py`, which
+    would shadow Python's own `secrets` module on the PC.
+- **Deploy:** `python -m elevator deploy --port /dev/ttyUSB0` copies `elevator/__init__.py`,
+  `elevator/core/*.py`, `server.py`, `wifi_secrets.py` and `main.py` to the flash root, with
+  `mpremote`. `--dry-run` prints the commands.
+- **Testing without the board:**
+  - `python -m elevator serve` and `firmware/server.py` run the same service on the PC. A
+    loopback test shows the remote run's output is identical to the local run, under
+    CPython and under the MicroPython Unix port.
+  - `main.py` is tested against a fake `network` module, and the deploy list and commands
+    are tested without `mpremote`.
+- **Known risk:** generic ESP32 MicroPython builds use single-precision floats, and the PC
+  uses double precision. A near-tie could then pick a different **Elevator**, so the
+  hardware run's `output.csv` might not match the PC's. The fix is a double-precision build
+  (see the firmware README).
 
 | Line from the PC | Reply from the board |
 |---|---|
