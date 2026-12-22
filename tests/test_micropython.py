@@ -95,5 +95,72 @@ class CoreTest(unittest.TestCase):
         self.assertEqual(result.stdout.strip(), "E1")
 
 
+class Recorder:
+    """Wraps an Allocator and writes every message it gets as a protocol line."""
+
+    def __init__(self, inner, out):
+        self.inner, self.out = inner, out
+
+    def configure(self, config):
+        self.out.append(json.dumps({"config": config}))
+        self.inner.configure(config)
+
+    def on_state(self, state):
+        self.out.append(json.dumps({"state": state}))
+        self.inner.on_state(state)
+
+    def allocate(self, request):
+        self.out.append(json.dumps({"request": request}))
+        return self.inner.allocate(request)
+
+
+REPLAY = """
+import sys, gc
+from elevator.core.service import AllocatorService
+from elevator.core.allocators import EtdAllocator
+svc = AllocatorService(EtdAllocator())
+n = 0
+with open(sys.argv[1]) as f:
+    for line in f:
+        if svc.handle(line) is not None:
+            n += 1
+            if n % 100 == 0:
+                gc.collect()
+                print(gc.mem_alloc())
+"""
+
+
+class MemoryTest(unittest.TestCase):
+    """The ESP32 has about 100 KB of heap, so the core must not keep per-Request history."""
+
+    @unittest.skipUnless(shutil.which("micropython"), "micropython not installed")
+    def test_a_long_run_fits_a_small_heap_and_the_live_heap_stays_flat(self):
+        import tempfile
+        from elevator.core.allocators import EtdAllocator
+        from elevator.simulator import simulate
+        from tests.test_collective_control import busy_requests
+        from tests.helpers import config, elevator
+        cfg = config(*[elevator("E%d" % i, floors={"min": 0, "max": 12}, max_persons=8)
+                       for i in range(1, 5)], floors={"min": 0, "max": 12}, seed=2)
+        lines = []
+        simulate(cfg, busy_requests(800, list(range(13)), seed=9, gap=4.0),
+                 Recorder(EtdAllocator(), lines))
+        with tempfile.TemporaryDirectory() as d:
+            stream, script = os.path.join(d, "stream.jsonl"), os.path.join(d, "replay.py")
+            with open(stream, "w") as f:
+                f.write("\n".join(lines) + "\n")
+            with open(script, "w") as f:
+                f.write(REPLAY)
+            env = dict(os.environ, MICROPYPATH=":.frozen:" + ROOT)
+            result = subprocess.run(["micropython", "-X", "heapsize=96K", script, stream],
+                                    cwd=ROOT, env=env, capture_output=True, text=True,
+                                    timeout=120)
+        self.assertEqual(result.returncode, 0, result.stderr[-500:])
+        live = [int(x) for x in result.stdout.split()]
+        self.assertEqual(len(live), 8)
+        # After warm-up, the live heap must not climb with the number of Requests.
+        self.assertLess(live[-1], live[1] + 4000, live)
+
+
 if __name__ == "__main__":
     unittest.main()

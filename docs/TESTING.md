@@ -7,7 +7,21 @@ Python 3.8 or newer is enough. The project uses only the standard library and `u
 python3 -m unittest discover -s tests -t .
 ```
 
-The whole suite runs in about two seconds.
+The whole suite runs in about four seconds.
+
+**MicroPython:** if `micropython` is on the `PATH`, the MicroPython tests also run;
+otherwise they are skipped. To build the Unix port without sudo (GCC 15 needs the
+`-Wno-error`):
+```bash
+git clone --depth 1 --branch v1.24.1 https://github.com/micropython/micropython ~/src/micropython
+cd ~/src/micropython/ports/unix && make submodules
+make -C ../../mpy-cross CFLAGS_EXTRA=-Wno-error
+make CFLAGS_EXTRA=-Wno-error MICROPY_PY_FFI=0 MICROPY_PY_BTREE=0 MICROPY_PY_SSL=0 \
+    MICROPY_USE_READLINE=0
+cp build-standard/micropython ~/.local/bin/
+```
+For an ESP32-like single-precision build, add `BUILD=build-float32` and
+`-DMICROPY_FLOAT_IMPL=MICROPY_FLOAT_IMPL_FLOAT` to `CFLAGS_EXTRA`.
 
 ## Principles
 - **Behaviour through public seams.** Tests drive the system through the interfaces another
@@ -82,7 +96,9 @@ files they write.
 ### 5. Firmware (no board needed)
 | Test | Expectation |
 |---|---|
-| `test_firmware` | `firmware/server.py` uses only what MicroPython has. Under CPython and the MicroPython Unix port, a simulation through it is identical to the local run. Each connection gets a fresh **Allocator**. |
+| `test_firmware` | `firmware/server.py` uses only what MicroPython has. Under CPython and the MicroPython Unix port, a simulation through it is identical to the local run. Each connection gets a fresh **Allocator**. A MicroPython-style socket (with `readline`) is read directly, never through `makefile()`. |
+| `test_micropython.MemoryTest` | An 800-**Request** stream replays in a 96 KB MicroPython heap, and the live heap does not climb with the number of **Requests**. |
+| `test_allocators.PredictionLogTest` | The prediction log is empty unless `record_predictions` is set. |
 | `test_firmware_main` | Against a fake `network` module, the boot script activates the station interface, turns modem sleep off *before* connecting, and skips `connect` if already joined. It polls every 0.25 s and gives up after 20 s, naming the network. It prints `<ip>:3333` but never the password, and serves only once Wi-Fi is up. The real `wifi_secrets.py` is git-ignored. |
 | `test_deploy` | The board gets exactly `elevator/__init__.py`, every `elevator/core/*.py`, `server.py`, `wifi_secrets.py` and `main.py`, with `main.py` last. The `mpremote` commands are exact. A failed `mkdir` is tolerated and a failed copy is not. `deploy --dry-run` prints them. |
 

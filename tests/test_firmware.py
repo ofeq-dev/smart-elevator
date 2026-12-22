@@ -3,6 +3,7 @@
 It must run on the PC (CPython) and on the board (MicroPython). A simulation through it must
 match the local run exactly.
 """
+import json
 import os
 import shutil
 import socket
@@ -115,6 +116,38 @@ class CPythonServerTest(unittest.TestCase):
         wait_for_port(port)
         cfg, reqs = building(), busy_requests(5, list(range(10)), seed=8, gap=3.0)
         self.assertEqual(run_remote(port, cfg, reqs), simulate(cfg, reqs, EtdAllocator()).rows)
+
+class StreamConn:
+    """A MicroPython-style socket: readline/write on the socket itself, no makefile."""
+
+    def __init__(self, lines):
+        self.lines = list(lines)
+        self.written = []
+        self.closed = False
+
+    def readline(self):
+        return self.lines.pop(0) if self.lines else b""
+
+    def write(self, data):
+        self.written.append(data)
+
+    def close(self):
+        self.closed = True
+
+
+class MicroPythonSocketTest(unittest.TestCase):
+    def test_handle_reads_the_socket_directly_when_it_has_readline(self):
+        # MicroPython's makefile() wraps the same fd in a second object; when the garbage
+        # collector finalises it, the connection dies mid-run (EBADF). So never call it there.
+        import server
+        cfg = building()
+        conn = StreamConn([(json.dumps({"config": cfg}) + "\n").encode(),
+                           b'{"request": {"request_id": "R1", "time_s": 0, "src": 0, "dst": 3}}\n'])
+        server.handle(conn, EtdAllocator())
+        self.assertEqual(len(conn.written), 1)
+        self.assertEqual(json.loads(conn.written[0].decode())["request_id"], "R1")
+        self.assertTrue(conn.closed)
+
 
 @unittest.skipUnless(shutil.which("micropython"), "micropython not installed")
 class MicroPythonServerTest(unittest.TestCase):

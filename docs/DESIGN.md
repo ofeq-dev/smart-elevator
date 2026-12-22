@@ -66,10 +66,20 @@ flowchart LR
     CPython and under the MicroPython Unix port.
   - `main.py` is tested against a fake `network` module, and the deploy list and commands
     are tested without `mpremote`.
-- **Known risk:** generic ESP32 MicroPython builds use single-precision floats, and the PC
-  uses double precision. A near-tie could then pick a different **Elevator**, so the
-  hardware run's `output.csv` might not match the PC's. The fix is a double-precision build
-  (see the firmware README).
+- **Floats:** generic ESP32 MicroPython builds use single-precision floats, and the PC
+  uses double precision, so a near-tie could pick a different **Elevator**.
+  - The test: a single-precision MicroPython Unix build served all five **Traffic profiles**
+    on the office building, 521–1,068 **Requests** each.
+  - The result: its `output.csv` was byte-identical to the PC's every time.
+- **Memory:** an ESP32 without PSRAM has about 100 KB of heap. The core therefore keeps no
+  per-**Request** history: the prediction log is opt-in (`record_predictions`).
+  - Before the fix, the live heap grew by about 270 bytes per **Request**, so an ESP32 would
+    have run out after a few hundred.
+  - Now it stays flat at about 35 KB over an hour of workday traffic, and a test runs a
+    long stream in a 96 KB MicroPython heap.
+- **Sockets:** on MicroPython, `server.py` reads lines straight from the socket. MicroPython's
+  `makefile()` wraps the same file descriptor in a second object, and when the garbage
+  collector finalises that object it closes the connection mid-run.
 
 | Line from the PC | Reply from the board |
 |---|---|
