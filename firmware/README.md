@@ -72,15 +72,28 @@ cmp out/output-pc.csv out/output-esp32.csv && echo identical
 ```
 - **Why they should match:** the board runs ETD with its default weights, so the PC run must
   use `--method etd` with no weight options.
-- **If they differ, suspect floats.** Generic ESP32 MicroPython builds use single-precision
-  floats, while the PC and the MicroPython tests use double precision. A near-tie between two
-  **Elevators** can then go the other way.
-  - To see how far apart the runs are, compare the `ASSIGN` rows, and score both files.
-  - The fix is a double-precision build (`MICROPY_FLOAT_IMPL_DOUBLE`).
+- **Floats are unlikely to break the match.** Generic ESP32 MicroPython builds use
+  single-precision floats; the PC uses double. A single-precision Unix build of MicroPython
+  1.24.1 still gave byte-identical output on all five **Traffic profiles**.
+- **If they differ anyway:**
+  - To see how far apart the runs are, compare the `ASSIGN` rows, and score both files with
+    `compare`.
+  - A double-precision firmware build (`MICROPY_FLOAT_IMPL_DOUBLE`) removes the difference.
+
+## Memory
+- **Budget:** the core's live heap stays at about 35 KB however long the run, and an ESP32
+  without PSRAM has about 100 KB free.
+- **Checking it on the board:** in the REPL, `import gc; gc.collect(); gc.mem_free()`.
+- **If a `MemoryError` appears:** look first for anything in `elevator/core/` that keeps
+  per-**Request** history.
 
 ## Testing without the board
 - **The boot script:** `tests/test_firmware_main.py` runs `main.py` against a fake `network`
   module.
 - **The server:** `tests/test_firmware.py` runs `server.py` under CPython, and under the
-  MicroPython Unix port if `micropython` is installed.
+  MicroPython Unix port if `micropython` is installed. On loopback a round trip takes about
+  1 ms (max 3 ms). On the board, Wi-Fi adds to that.
+- **Memory:** `tests/test_micropython.py` replays an 800-**Request** stream in a 96 KB heap.
+- **Building MicroPython without sudo:** see
+  [TESTING.md § How to run](../docs/TESTING.md#how-to-run).
 - **Deploy:** `tests/test_deploy.py` checks the file list and the `mpremote` commands.
