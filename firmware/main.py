@@ -1,3 +1,6 @@
+"""ESP32 boot script: join Wi-Fi with modem power saving off, print the IP, serve ETD on PORT.
+
+connect() and start() take the board modules as arguments so the PC tests can fake them."""
 import time
 
 PORT = 3333
