@@ -11,7 +11,7 @@ class SinglePassengerTest(unittest.TestCase):
     def test_elevator_already_at_source(self):
         # Doors open (2 s) -> PICKUP at 2. Board 1 s, close 2 s -> depart at 5.
         # 5 floors at v=1, a=1: d >= v^2/a, so t = d/v + v/a = 6 -> arrive 11; open 2 -> DROPOFF 13.
-        rows = simulate(config(elevator()), [request("R1", 0.0, 0, 5)], NearestAllocator())
+        rows = simulate(config(elevator()), [request("R1", 0.0, 0, 5)], NearestAllocator()).rows
         self.assertEqual(events(rows, "R1"), {
             "ASSIGN": (0.0, 0, "E1"),
             "PICKUP": (2.0, 0, "E1"),
@@ -21,7 +21,7 @@ class SinglePassengerTest(unittest.TestCase):
     def test_elevator_travels_to_source_first(self):
         # Called at t=1 from floor 3: travel 3 floors = 3/1 + 1/1 = 4 s -> arrive 5, open -> PICKUP 7.
         # Board 1, close 2 -> depart 10; 3 floors down = 4 s -> arrive 14; open -> DROPOFF 16.
-        rows = simulate(config(elevator()), [request("R1", 1.0, 3, 0)], NearestAllocator())
+        rows = simulate(config(elevator()), [request("R1", 1.0, 3, 0)], NearestAllocator()).rows
         self.assertEqual(events(rows, "R1"), {
             "ASSIGN": (1.0, 3, "E1"),
             "PICKUP": (7.0, 3, "E1"),
@@ -32,7 +32,7 @@ class SinglePassengerTest(unittest.TestCase):
         # v=2, a=1: top speed needs d >= v^2/a = 4 floors. One floor takes 2*sqrt(1/1) = 2 s.
         # PICKUP 2; board 1 + close 2 -> depart 5; arrive 7; open 2 -> DROPOFF 9.
         rows = simulate(config(elevator(speed=2.0)), [request("R1", 0.0, 0, 1)],
-                        NearestAllocator())
+                        NearestAllocator()).rows
         self.assertEqual(events(rows, "R1")["DROPOFF"], (9.0, 1, "E1"))
 
 
@@ -47,7 +47,7 @@ class BoardingTimeTest(unittest.TestCase):
         cfg = config(elevator(boarding=(1.0, 0.5, 0.1)), seed=7)
         # R2 calls from floor 5 long after R1 has finished, so each Stop's dwell is one draw.
         rows = simulate(cfg, [request("R1", 0.0, 0, 5), request("R2", 100.0, 5, 0)],
-                        NearestAllocator())
+                        NearestAllocator()).rows
         r1, r2 = events(rows, "R1"), events(rows, "R2")
         # R1: PICKUP 2, depart 2 + b1 + 2, travel 6, open 2.
         self.assertAlmostEqual(r1["DROPOFF"][0], 2 + b1 + 2 + 6 + 2, places=6)
@@ -57,7 +57,7 @@ class BoardingTimeTest(unittest.TestCase):
     def test_draw_is_clamped_at_the_minimum(self):
         cfg = config(elevator(boarding=(1.0, 100.0, 0.25)), seed=3)
         z = random.Random(3).normalvariate(0.0, 1.0)
-        rows = simulate(cfg, [request("R1", 0.0, 0, 5)], NearestAllocator())
+        rows = simulate(cfg, [request("R1", 0.0, 0, 5)], NearestAllocator()).rows
         board = max(0.25, 1.0 + 100.0 * z)
         self.assertAlmostEqual(events(rows, "R1")["DROPOFF"][0], 2 + board + 2 + 6 + 2, places=6)
 
@@ -128,7 +128,7 @@ class RunTest(unittest.TestCase):
     def run_office(self):
         cfg = config(elevator("E1", boarding=(1.2, 0.3, 0.3)),
                      elevator("E2", initial_floor=10, boarding=(1.2, 0.3, 0.3)), seed=42)
-        return simulate(cfg, self.REQUESTS, NearestAllocator())
+        return simulate(cfg, self.REQUESTS, NearestAllocator()).rows
 
     def test_every_request_gets_assign_pickup_dropoff_in_that_order(self):
         rows = self.run_office()

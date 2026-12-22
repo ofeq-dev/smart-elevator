@@ -19,7 +19,7 @@ def cmd_simulate(args):
     allocator = make_allocator(args.method)
     config = contract_io.load_config(args.config)
     requests = contract_io.read_requests(args.requests)
-    rows = simulate(config, requests, allocator)
+    rows = simulate(config, requests, allocator).rows
     contract_io.write_output(args.out, rows)
     print("simulated %d requests with %s -> %s" % (len(requests), args.method, args.out))
 

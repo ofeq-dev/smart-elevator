@@ -33,3 +33,13 @@ def distance_at(d, v, a, tau):
         return 0.5 * a * tau * tau
     left = total - tau
     return d - 0.5 * a * left * left
+
+
+def decel_start(d, v, a):
+    """When a rest-to-rest trip of d floors starts braking (seconds after it starts)."""
+    d = abs(d)
+    if d == 0:
+        return 0.0
+    if d >= v * v / a:
+        return d / v
+    return math.sqrt(d / a)
