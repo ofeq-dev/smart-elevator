@@ -49,6 +49,12 @@ def wait_for_port(port, seconds=10.0):
     raise AssertionError("server never listened on %d" % port)
 
 
+def stop(proc):
+    """Kill a server process, wait for it and close its pipes."""
+    proc.kill()
+    proc.communicate()
+
+
 def free_port():
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
@@ -102,7 +108,7 @@ class CPythonServerTest(unittest.TestCase):
         port = free_port()
         proc = subprocess.Popen([sys.executable, SERVER, "--port", str(port)], cwd=ROOT,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        self.addCleanup(proc.kill)
+        self.addCleanup(stop, proc)
         wait_for_port(port)
         cfg, reqs = building(), busy_requests(20, list(range(10)), seed=6, gap=3.0)
         self.assertEqual(run_remote(port, cfg, reqs), simulate(cfg, reqs, EtdAllocator()).rows)
@@ -112,7 +118,7 @@ class CPythonServerTest(unittest.TestCase):
         port = free_port()
         proc = subprocess.Popen([sys.executable, "firmware/server.py", "--port", str(port)],
                                 cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        self.addCleanup(proc.kill)
+        self.addCleanup(stop, proc)
         wait_for_port(port)
         cfg, reqs = building(), busy_requests(5, list(range(10)), seed=8, gap=3.0)
         self.assertEqual(run_remote(port, cfg, reqs), simulate(cfg, reqs, EtdAllocator()).rows)
@@ -156,7 +162,7 @@ class MicroPythonServerTest(unittest.TestCase):
         env = dict(os.environ, MICROPYPATH=":.frozen:" + ROOT)
         proc = subprocess.Popen(["micropython", SERVER, "--port", str(port)], cwd=ROOT,
                                 env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        self.addCleanup(proc.kill)
+        self.addCleanup(stop, proc)
         wait_for_port(port)
         cfg, reqs = building(), busy_requests(40, list(range(10)), seed=7, gap=3.0)
         self.assertEqual(run_remote(port, cfg, reqs), simulate(cfg, reqs, EtdAllocator()).rows)

@@ -66,7 +66,7 @@ python3 -m elevator deploy --port /dev/ttyUSB0 --dry-run
 # regenerate the results tables (about 30 s)
 python3 -m elevator benchmark --out out/tables.md
 
-# tests (about 2 s)
+# tests (under 10 s)
 python3 -m unittest discover -s tests -t .
 ```
 
