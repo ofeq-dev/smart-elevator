@@ -1,0 +1,74 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python ${{ matrix.python }}
+    # Pinned: ubuntu-latest (26.04) has no Python 3.8 build.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.8", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python3 -m unittest discover -s tests -t .
+
+  micropython:
+    name: MicroPython
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      MICROPYTHON_VERSION: v1.24.1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Restore the MicroPython binary
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/bin/micropython
+          # Raise the last number if the build steps below change.
+          key: micropython-${{ env.MICROPYTHON_VERSION }}-ubuntu-24.04-1
+      # The same steps as docs/TESTING.md.
+      - name: Build the MicroPython Unix port
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "$MICROPYTHON_VERSION" \
+            https://github.com/micropython/micropython "$RUNNER_TEMP/micropython"
+          cd "$RUNNER_TEMP/micropython/ports/unix"
+          make submodules
+          make -C ../../mpy-cross CFLAGS_EXTRA=-Wno-error
+          make CFLAGS_EXTRA=-Wno-error MICROPY_PY_FFI=0 MICROPY_PY_BTREE=0 MICROPY_PY_SSL=0 \
+            MICROPY_USE_READLINE=0
+          mkdir -p ~/.local/bin
+          cp build-standard/micropython ~/.local/bin/
+      - name: Put MicroPython on the PATH
+        run: |
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          ~/.local/bin/micropython -c "import sys; print(sys.version)"
+      - name: Run the tests, allowing no skips
+        shell: bash  # turns on pipefail, so a test failure is not hidden by tee
+        run: |
+          python3 -m unittest discover -s tests -t . -v 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          if grep "skipped" "$RUNNER_TEMP/tests.log"; then
+            echo "::error::Tests were skipped; this job must run all of them."
+            exit 1
+          fi

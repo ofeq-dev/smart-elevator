@@ -9,6 +9,9 @@ python3 -m unittest discover -s tests -t .
 
 The whole suite runs in under ten seconds.
 
+GitHub runs it on every pull request and every push to `main`, on Python 3.8 and 3.14, plus
+once with MicroPython installed ([tests.yml](../.github/workflows/tests.yml)).
+
 **MicroPython:** if `micropython` is on the `PATH`, the MicroPython tests also run;
 otherwise they are skipped. To build the Unix port without sudo (GCC 15 needs the
 `-Wno-error`):
