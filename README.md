@@ -6,6 +6,9 @@ shortest time from call to arrival. The method is **ETD**, Smith & Peters' *Esti
 Destination*: send the elevator that minimises the new passenger's own time to destination
 plus the delay it causes everyone already assigned to that elevator.
 
+**See how it chooses:** [ofeq-dev.github.io/smart-elevator](https://ofeq-dev.github.io/smart-elevator/)
+follows one real call through three methods, in ten short slides.
+
 - **Shared formats.** Every input and output follows the class's JSON/CSV contract
   ([`contract/`](contract/)), so any team's config, request list, output or allocator can be
   swapped in.
@@ -66,6 +69,9 @@ python3 -m elevator deploy --port /dev/ttyUSB0 --dry-run
 # regenerate the results tables (about 30 s)
 python3 -m elevator benchmark --out out/tables.md
 
+# the presentation page, as one offline HTML file
+python3 -m presentation.build --out out/presentation.html
+
 # tests (under 10 s)
 python3 -m unittest discover -s tests -t .
 ```
@@ -99,5 +105,6 @@ python3 -m unittest discover -s tests -t .
 | `elevator/benchmark.py` | The benchmark behind the results |
 | `elevator/deploy.py` | Copies the firmware to an ESP32 (`deploy` command) |
 | `firmware/` | ESP32 boot script and TCP server ([README](firmware/README.md)) |
+| `presentation/` | The presentation page and [project site](https://ofeq-dev.github.io/smart-elevator/): `build.py` makes one HTML file from real runs |
 | `scenarios/` | Our office building |
 | `tests/` | `unittest` suite |

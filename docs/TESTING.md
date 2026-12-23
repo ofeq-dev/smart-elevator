@@ -86,6 +86,7 @@ and **Collective control**, for example, are tested through seams 1 and 2.
 | `test_generator` | Same seed, same list. Sorted and valid. Rates and profile mixes within statistical bounds. Profiles behave as defined (down-peak, inter-floor, workday thirds). Only servable pairs. Clear errors. |
 | `test_metrics` | A hand-built worked example, including a **Re-request** chain: **Journey**, waiting and transit times, the 90th percentile, **Re-request** and **Stop** counts. Revisiting a floor counts as a new **Stop**. |
 | `test_viewer` | The page is self-contained and embeds every method's trace and each **Passenger**'s **Journey**, including who was left behind. |
+| `test_presentation` | The presentation page loads nothing from the network. Its numbers match the simulator, [RESULTS.md](RESULTS.md) and the README. The recorded ESP32 choices equal local **ETD**'s. |
 
 ### 4. CLI
 `test_cli`, `test_validation.ValidateCommandTest`, `test_remote.test_cli_simulate_remote` and
