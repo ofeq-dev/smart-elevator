@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE: One call, three answers</title><!-- PROTOTYPE, throwaway -->
+<style>
+@font-face{font-family:Sofia;src:url(__SOFIA__);font-weight:1 1000}
+@font-face{font-family:SofiaX;src:url(__SOFIAX__);font-weight:1 1000}
+:root{--bg:#F3F5F9;--ink:#17203A;--mute:#66708A;--line:#D5DBE6;--grey:#A7B0C2;--you:#1F55F5;--late:#F28A00}
+html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}svg{display:block;width:100vw;height:100vh;font-family:Sofia,sans-serif;fill:var(--ink)}
+.h{font-family:SofiaX,sans-serif;font-weight:800}.fade{transition:opacity .45s}.off{opacity:0}
+.car{transition:opacity .45s}
+</style></head><body><svg viewBox="0 0 1920 1080" id="s" role="img" aria-live="polite"></svg>
+<script type="application/json" id="d">__DATA__</script><script>
+"use strict";
+const D=JSON.parse(document.getElementById("d").textContent),S=document.getElementById("s"),Q=new URLSearchParams(location.search),still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const V=.8,A=.3,OPEN=2,dst=D.call.dst,FH=58,G=846,SX=860,SW=250,CW=122,Y=f=>G-f*FH,cx=i=>SX+i*SW+CW/2+14;
+const C=Object.fromEntries(D.cars.map((c,i)=>[c.id,{...c,i}]));
+const r0=Math.round,people=n=>["no","one","two","three","four","five","six","seven","eight"][n]||n;
+const best=k=>D.cars.reduce((a,b)=>b[k]<a[k]?b:a);
+const N=C[best("dist").id],E=C[best("wait").id],T=C[best("cost").id],late=Object.keys(E.delays).length,lateTo=[...new Set(E.waiting.map(w=>w[2]))];
+/* Each step: who is lit, what number sits under each elevator, and the words. */
+const STEPS=[
+ {h:[`You want floor ${dst}.`,"Which elevator","should come?"],p:["The system must choose now,","and it can't change its mind."]},
+ {m:"Nearest",h:["Picks the","closest."],p:[`${N.id} is only ${N.dist} floors away.`],on:N,val:"dist"},
+ {m:"Nearest",h:["But it's going","the other way."],p:[`${N.id} takes ${people(N.onboard.filter(o=>o[1]!==N.floor).length)} people up first.`,`You wait ${r0(N.wait)} seconds.`],on:N,run:N},
+ {m:"ETA",h:["Picks the first","to arrive."],p:[`${E.id} can be here in ${r0(E.wait)} seconds.`],on:E,val:"wait"},
+ {m:"ETA",h:["But you slow","others down."],p:[`${people(late)[0].toUpperCase()+people(late).slice(1)} people are going to floors ${lateTo.join(" and ")}.`,`Your stop costs them ${r0(E.delay)} seconds`,"between them."],on:E,run:E,late:true},
+ {m:"ETD",h:["Counts everyone's","time."],p:["Your journey, plus the delay","you cause other people.",`${T.id} has the lowest total.`],on:T,val:"cost"},
+ {m:"ETD",h:[`It was stopping`,`at ${dst} anyway.`],p:["Sharing that stop adds only",`${r0(T.delay)} seconds to everyone else.`],on:T,run:T},
+ {end:true}];
+let H="";const a=(t,x,y,s,o="")=>`<text x="${x}" y="${y}" font-size="${s}" ${o}>${t}</text>`;
+const man=(x,y,h,fill,o="")=>`<g transform="translate(${x} ${y}) scale(${h/50})" fill="${fill}" stroke="var(--bg)" stroke-width="2.5" ${o}><path d="M-11 0V-17a11 11 0 0 1 22 0V0z"/><circle cy="-39" r="10"/></g>`;
+H+='<g id="b" class="fade">';
+for(let f=0;f<=12;f++){H+=`<rect x="800" y="${Y(f)-(f?1:3)}" width="1064" height="${f?2:6}" fill="${f?"var(--line)":"var(--ink)"}"/>`+a(f,780,Y(f)-18,26,`text-anchor="end" font-weight="600" fill="${f===dst?"var(--you)":"var(--mute)"}"`)}
+D.cars.forEach((c,i)=>{const x=cx(i);H+=`<g class="car" id="g${c.id}"><rect x="${x-CW/2-7}" y="${Y(13)}" width="${CW+14}" height="${FH*13}" fill="#fff"/>
+ <g id="p${c.id}"></g><g id="c${c.id}"></g></g>`+a(c.id,x,Y(13)-16,30,`text-anchor="middle" font-weight="700" id="n${c.id}"`)+`<g id="v${c.id}" class="fade"></g>`});
+H+=`<g id="you"></g></g><g id="t"></g><g id="end" class="fade off"></g><g id="dots"></g>`;S.innerHTML=H;
+const $=i=>document.getElementById(i);
+function dur(d){return d>=V*V/A?d/V+V/A:2*Math.sqrt(d/A)}
+function dist(d,u){const T=dur(d);if(u<=0)return 0;if(u>=T)return d;if(d>=V*V/A){const r=V/A;if(u<r)return A*u*u/2;if(u<=T-r)return V*u-V*V/(2*A)}else if(u<T/2)return A*u*u/2;const l=T-u;return d-A*l*l/2}
+/* An elevator u seconds after the call, following the allocator's own predicted stops. */
+function carAt(c,u){let pos=c.floor;for(const[f,open]of c.after){const go=open-OPEN-dur(Math.abs(f-pos));if(u>=open-OPEN){pos=f;continue}
+  if(u>go||pos===c.floor&&c.after[0][0]===f)pos+=Math.sign(f-pos)*(go<0?Math.abs(f-pos)*Math.max(0,u)/(open-OPEN):dist(Math.abs(f-pos),u-go));break}return pos}
+const at=(c,f)=>{const s=c.after.find(x=>x[0]===f);return s?s[1]:1e9};
+let step=0,u=0,playing=false,prev=0;
+function drawCar(c,u,st){const pos=carAt(c,u),x=cx(c.i),y=Y(pos),mine=st.on===c;let ride=c.onboard.map(o=>o[1]).filter(d=>u<at(c,d)),wait=[];
+ for(const w of c.waiting){const b=at(c,w[1]);if(u<b)wait.push(w);else if(u<at(c,w[2]))ride.push(w[2])}
+ const you=mine&&st.run&&u>=at(c,0)&&u<at(c,dst),n=ride.length+(you?1:0),gap=Math.min(26,(CW-34)/Math.max(1,n-1));
+ const col=st.late&&mine&&u>=at(c,0)?"var(--late)":"var(--grey)";
+ let h=`<rect x="${x-CW/2}" y="${y-FH+3}" width="${CW}" height="${FH-6}" rx="4" fill="${mine?"#fff":"#fff"}" stroke="${mine?"var(--you)":"var(--ink)"}" stroke-width="${mine?6:3}"/>`;
+ for(let k=0;k<n;k++)h+=man(x+(k-(n-1)/2)*gap,y-6,41,you&&k===n-1?"var(--you)":col);
+ const d=Math.sign((c.after.find(s=>s[0]!==c.floor)||[c.floor])[0]-c.floor);
+ if(!st.run){const yy=d>0?y-FH-12:y+12;h+=`<path d="M${x-13} ${yy}h26l-13 ${d>0?-17:17}z" fill="${mine?"var(--you)":"var(--grey)"}"/>`}
+ $("c"+c.id).innerHTML=h;const by={};wait.forEach(w=>(by[w[1]]=by[w[1]]||[]).push(w));
+ $("p"+c.id).innerHTML=Object.entries(by).map(([f,l])=>l.map((w,k)=>man(x+CW/2+24+k*24,Y(+f)-3,41,"var(--grey)")).join("")).join("")}
+function draw(){const st=STEPS[step];if(st.end)return;for(const id in C)drawCar(C[id],st.run===C[id]?u:0,st);
+ const c=st.run;let x=700,y=G-3,show=true;if(c){const b=at(c,0),o=at(c,dst);if(u>=b&&u<o)show=false;else if(u>=o){x=cx(c.i)+CW/2+30;y=Y(dst)-3}else x=700}
+ $("you").innerHTML=show?man(x,y,64,"var(--you)")+(x===700?a("You",x,y-78,30,'text-anchor="middle" font-weight="700" fill="var(--you)"'):""):"";
+ if(c){const b=at(c,0),o=at(c,dst),lab=u<b?["waiting",u]:u<o?["riding",u-b]:["door to door",o];$("v"+c.id).innerHTML=a(r0(lab[1])+" s",cx(c.i),G+82,72,'text-anchor="middle" class="h" fill="var(--you)"')+a(u<o?lab[0]:"from call to arrival",cx(c.i),G+118,27,'text-anchor="middle" fill="var(--mute)"')}}
+function words(){const st=STEPS[step];let h="";if(!st.end){let y=250;if(st.m){h+=a(st.m,96,y-78,44,'font-weight="700" fill="var(--you)"')}y+=36;st.h.forEach(l=>{h+=a(l,96,y,108,'class="h"');y+=100});y+=2;st.p.forEach(l=>{h+=a(l,96,y,41);y+=54})}
+ $("t").innerHTML=h;
+ for(const id in C){const c=C[id],x=cx(c.i),on=st.on===c;$("g"+id).style.opacity=st.on&&!on?(st.val?.55:.28):1;$("n"+id).setAttribute("fill",on?"var(--you)":"var(--mute)");
+  const f=on?"var(--you)":"var(--mute)";let v="";
+  if(st.val==="dist"||st.val==="wait")v=a(st.val==="dist"?c.dist:r0(c.wait)+" s",x,G+82,72,`text-anchor="middle" class="h" fill="${f}"`)+a(st.val==="dist"?"floors away":"to reach you",x,G+118,27,'text-anchor="middle" fill="var(--mute)"');
+  if(st.val==="cost"){const k=196/70,j=(c.wait+c.ride)*k,L=x-CW/2;v=`<g opacity="${on?1:.6}"><rect x="${L}" y="${G+30}" width="${j}" height="34" fill="var(--you)"/><rect x="${L+j}" y="${G+30}" width="${c.delay*k}" height="34" fill="var(--late)"/></g>`+a(r0(c.cost)+" s",L,G+126,64,`class="h" fill="${f}"`)}
+  $("v"+id).innerHTML=v}
+ if(st.val==="cost")$("t").innerHTML+=`<rect x="96" y="${G+34}" width="28" height="28" fill="var(--you)"/>${a("Your journey",138,G+58,30)}<rect x="330" y="${G+34}" width="28" height="28" fill="var(--late)"/>${a("Delay to others",372,G+58,30)}`;
+ $("b").classList.toggle("off",!!st.end);$("end").classList.toggle("off",!st.end);
+ $("dots").innerHTML=STEPS.map((s,i)=>`<circle cx="${104+i*30}" cy="1010" r="${i===step?8:5}" fill="${i===step?"var(--ink)":"var(--grey)"}"/>`).join("")}
+const M=D.means,mx=M.nearest;$("end").innerHTML=a("Now repeat that",96,190,108,'class="h"')+a(`for ${D.calls} calls.`,96,290,108,'class="h"')+a("Average time from call to arrival, in a 20-minute morning rush",96,362,41,'fill="var(--mute)"')+
+ [["Nearest",M.nearest],["ETA",M.eta],["ETD",M.etd]].map(([n,v],i)=>{const y=450+i*165,c=i===2?"var(--you)":"var(--grey)";return a(n,96,y+78,64,`class="h" ${i===2?'fill="var(--you)"':""}`)+`<rect x="330" y="${y}" width="${v/mx*1230}" height="112" fill="${c}"/>`+a(r0(v)+" s",330+v/mx*1230+28,y+86,86,`class="h" ${i===2?'fill="var(--you)"':""}`)}).join("");
+function go(i){if(i<0||i>=STEPS.length)return;step=i;u=0;const c=STEPS[i].run;playing=!!c;words();if(c&&still){u=at(c,dst)+.1;playing=false}draw()}
+function frame(n){const dt=Math.min(.05,(n-prev)/1000);prev=n;if(playing){const c=STEPS[step].run,end=at(c,dst)+.1;u=Math.min(end,u+dt*9);draw();if(u>=end)playing=false}requestAnimationFrame(frame)}
+addEventListener("keydown",e=>{if(["ArrowRight","PageDown"," "].includes(e.key)){e.preventDefault();go(step+1)}else if(["ArrowLeft","PageUp"].includes(e.key))go(step-1)});
+S.addEventListener("click",e=>go(step+(e.clientX<innerWidth*.2?-1:1)));
+document.fonts.load("700 20px Sofia").then(()=>document.fonts.load("800 20px SofiaX")).then(()=>{go(+Q.get("step")||0);requestAnimationFrame(frame)});
+</script></body></html>

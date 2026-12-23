@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE: The building, second version</title>
+<!-- PROTOTYPE, throwaway: design A redrawn as a technical section, with C's time-against-floor traces. -->
+<style>
+@font-face{font-family:Sofia;src:url(__SOFIA__);font-weight:1 1000}
+@font-face{font-family:SofiaX;src:url(__SOFIAX__);font-weight:1 1000}
+:root{--bg:#E4ECEA;--ink:#12302F;--soft:#5A7472;--room:#fff;--line:#B9CBC8;--hot:#D93A1A}
+[data-look=night]{--bg:#123236;--ink:#EAF3F0;--soft:#9DBAB7;--room:#1D464A;--line:#2F5B5F;--hot:#FF8A5C}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font-family:Sofia,sans-serif;font-size:min(1.0417vw,1.85vh)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}h1,p{margin:0}canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
+.world{position:fixed;inset:0;left:7em;transition:transform 1.5s cubic-bezier(.6,0,.25,1)}
+.floor{position:absolute;left:0;right:0;height:100%;border-bottom:.8em solid var(--ink)}.f1{top:-100%}
+.txt{position:absolute;left:4em;top:3.6em;width:29em}
+h1{font-family:SofiaX,sans-serif;font-size:7.4em;line-height:.88;font-weight:800;letter-spacing:-.012em}
+.txt p{font-size:1.75em;line-height:1.35;margin-top:1.1em;max-width:15.5em}
+.shaft{position:fixed;left:0;top:0;bottom:0;width:7em;border-right:.8em solid var(--ink);background:var(--room)}
+.shaft::before{content:"";position:absolute;left:50%;top:0;height:50%;width:2px;background:var(--soft)}
+.car{position:absolute;left:.7em;right:.7em;top:calc(50% - 3.6em);height:7.2em;background:var(--bg);border:3px solid var(--ink);overflow:hidden}
+.car b{position:absolute;inset:0;display:grid;place-items:center;font:800 4.6em SofiaX}
+.car i{position:absolute;top:0;bottom:0;width:50%;background:var(--ink);transition:transform .35s}.car i:nth-of-type(1){left:0;transform:translateX(-100%)}.car i:nth-of-type(2){right:0;transform:translateX(100%)}
+.moving .car i{transform:none}
+nav{position:absolute;left:0;right:0;bottom:1.4em;display:flex;flex-direction:column-reverse;align-items:center;gap:.4em}
+nav button{width:2.3em;height:2.3em;border:2px solid var(--soft);border-radius:50%;font-weight:700}nav .on{background:var(--ink);color:var(--bg);border-color:var(--ink)}nav :disabled{opacity:.4}
+:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+#sw{position:fixed;z-index:9;bottom:12px;left:50%;transform:translateX(-50%);background:#fff;color:#000;border:2px solid #000;border-radius:99px;font:600 14px system-ui;padding:6px 14px;box-shadow:0 3px 14px #0006}
+</style></head><body>
+<div class="world"><div class="floor f0"><canvas id="c0"></canvas><div class="txt"><h1>Which elevator should come?</h1>
+<p>You enter your floor in the lobby. The system must pick one elevator immediately, and it can't change its mind.</p></div></div>
+<div class="floor f1"><canvas id="c1"></canvas></div></div>
+<div class="shaft"><div class="car"><b>1</b><i></i><i></i></div><nav></nav></div>
+<button id="sw">Look: day (press L to change, H to hide)</button>
+<script type="application/json" id="d">__DATA__</script><script>
+"use strict";
+const D=JSON.parse(document.getElementById("d").textContent),Q=new URLSearchParams(location.search),$=s=>document.querySelector(s);
+const HOLD=1000,END=D.end,TOP=12,still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const NAME={nearest:"Nearest",eta:"ETA",etd:"ETD"},RULE={nearest:"Sends the closest elevator",eta:"Sends the one that arrives first",etd:"Also counts the delay to others"};
+const SAY={nearest:"38 people waiting in the lobby",eta:"9 people in E2, going to 6 floors",etd:"At most 3 floors per elevator"};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,k)=>a+(b-a)*k,clock=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
+/* replay engine */
+function dur(d,v,a){return d>=v*v/a?d/v+v/a:2*Math.sqrt(d/a)}
+function dist(d,v,a,u){const T=dur(d,v,a);if(u<=0)return 0;if(u>=T)return d;
+ if(d>=v*v/a){const r=v/a;if(u<r)return a*u*u/2;if(u<=T-r)return v*u-v*v/(2*a)}else if(u<T/2)return a*u*u/2;
+ const l=T-u;return d-a*l*l/2}
+function last(l,t,k){let lo=0,hi=l.length-1,f=-1;while(lo<=hi){const m=lo+hi>>1;if(l[m][k]<=t){f=m;lo=m+1}else hi=m-1}return f}
+function posAt(s,m,t){return m[2]+Math.sign(m[3]-m[2])*dist(Math.abs(m[3]-m[2]),s.v,s.a,t-m[0])}
+function look(run,t){const w={},r={};let done=0,sum=0;
+ for(const e of D.elevators)r[e.id]=[];
+ for(const p of run.passengers){if(p[2]>t)break;if(p[4]<=t){done++;sum+=p[4]-p[2]}else if(p[3]<=t)r[p[5]].push(p[1]);else(w[p[0]]=w[p[0]]||[]).push(p[1])}
+ const cars=D.elevators.map(s=>{const T=run.elevators[s.id];let i=last(T.moves,t,0),pos=s.initial,dir=0;
+  if(i>=0){const m=T.moves[i];pos=t<m[1]?posAt(s,m,t):m[3];if(t<m[1])dir=Math.sign(m[3]-m[2])}
+  let o=0;i=last(T.stops,t,1);if(i>=0){const q=T.stops[i];if(t<q[3])o=t<q[2]?(t-q[1])/(q[2]-q[1]):t>q[3]-s.doorClose?(q[3]-t)/s.doorClose:1}
+  return{id:s.id,pos,dir,open:clamp(o,0,1),to:r[s.id].sort((a,b)=>a-b)}});
+ return{w,cars,done,mean:done?sum/done:0}}
+function fit(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}
+ const g=c.getContext("2d");g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);return[g,w,h]}
+
+
+for(const run of D.runs){for(const s of D.elevators){const T=run.elevators[s.id],mine=run.passengers.filter(p=>p[5]===s.id);
+ T.load=T.moves.map(m=>mine.filter(p=>p[3]<=m[0]+.01&&p[4]>m[0]+.01).length)}
+ run.queue=[];for(let u=0;u<=END+4;u+=4)run.queue.push(run.passengers.reduce((a,p)=>a+(p[0]===0&&p[2]<=u&&p[3]>u),0))}
+// floor -> colour: one ordered scale, low floors cool, high floors warm
+const RAMP={day:["#2A4B9B","#6B3FA0","#B03A8C","#DD4B63","#EE7B33","#F2B01E"],night:["#6FA8FF","#A58BFF","#E07BD0","#FF7F8E","#FFA25E","#FFD75A"]};
+let look_="day",P={};
+function hex(h){return[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))}
+function setLook(n){look_=n;document.documentElement.dataset.look=n;const c=getComputedStyle(document.documentElement);for(const k of["bg","ink","soft","room","line","hot"])P[k]=c.getPropertyValue("--"+k).trim();
+ const R=RAMP[n];P.f=[P.room];for(let f=1;f<=12;f++){const q=(f-1)/11*5,i=Math.min(4,q|0),a=hex(R[i]),b=hex(R[i+1]);P.f[f]=`rgb(${a.map((v,j)=>Math.round(mix(v,b[j],q-i)))})`}
+ P.f[0]=n==="day"?"#fff":"#EAF3F0";P.edge="#12302F";$("#sw").textContent=`Look: ${n} (press L to change, H to hide)`;Q.set("look",n);history.replaceState(null,"","?"+Q)}
+function peg(g,x,y,h,c){const r=h*.19;g.fillStyle=c;g.strokeStyle=P.edge;g.lineWidth=Math.max(1,h*.03);
+ g.beginPath();g.roundRect(x-r*1.1,y-h*.56,r*2.2,h*.56,[r*1.1,r*1.1,0,0]);g.fill();g.stroke();g.beginPath();g.arc(x,y-h*.78,r,0,7);g.fill();g.stroke()}
+function txt(g,s,x,y,size,w=500,al="left",c=P.ink,f="Sofia"){g.font=`${w} ${size}px ${f}`;g.textAlign=al;g.fillStyle=c;g.textBaseline="alphabetic";g.fillText(s,x,y)}
+// One building in section. Traces run left from the shafts on the same floor levels.
+function section(g,run,t,o){const{x,base,w,rh,sw,win,em,mark}=o,S=look(run,t),sx=x+w-sw*4,Y=f=>base-f*rh,top=Y(TOP+1);
+ g.fillStyle=P.room;g.fillRect(sx,top,sw*4,rh*13);
+ for(let f=0;f<=TOP;f++){g.fillStyle=P.line;if(f)g.fillRect(x+em*2.3,Y(f)-.75,sx-x-em*2.3,1.5);
+  g.fillStyle=f?P.f[f]:P.soft;g.fillRect(x+em*1.75,Y(f+1)+2,em*.32,rh-4);txt(g,f,x+em*1.4,Y(f)-rh*.5+em*.38,em*1.1,700,"right")}
+ // traces: weight is the number of riders
+ const tx=x+em*2.3,X=u=>sx-(t-u)/win*(sx-tx),yc=p=>Y(p)-rh*.5;
+ g.save();g.beginPath();g.rect(tx,top-9,sx-tx,rh*13+18);g.clip();g.lineCap=g.lineJoin="round";
+ D.elevators.forEach((s,i)=>{const T=run.elevators[s.id];let e=t-win-9,pos=s.initial;const hot=mark===i;g.strokeStyle=hot?P.hot:P.ink;
+  T.moves.forEach((m,j)=>{if(m[0]>t)return;const nx=T.moves[j+1];if(nx&&nx[0]<t-win){e=m[1];pos=m[3];return}
+   g.globalAlpha=.8;g.lineWidth=1.4*em/20;g.beginPath();g.moveTo(X(e),yc(pos));g.lineTo(X(m[0]),yc(pos));g.stroke();
+   g.lineWidth=(1.4+T.load[j]*o.lw)*em/20;g.beginPath();const z=Math.min(m[1],t);for(let q=0;q<=16;q++){const u=mix(m[0],z,q/16);g.lineTo(X(u),yc(posAt(s,m,u)))}g.stroke();e=z;pos=posAt(s,m,z)});
+  g.lineWidth=1.4*em/20;g.beginPath();g.moveTo(X(e),yc(pos));g.lineTo(X(t),yc(pos));g.stroke()});
+ g.restore();g.globalAlpha=1;
+ const G=g.createLinearGradient(tx,0,tx+(sx-tx)*.3,0);G.addColorStop(0,P.bg);G.addColorStop(1,P.bg+"00");g.fillStyle=G;g.fillRect(tx-1,top-8,(sx-tx)*.3,rh*13+16);
+ for(let f=1;f<=TOP;f++)(S.w[f]||[]).forEach((d,k)=>peg(g,sx-rh*.45-k*rh*.34,Y(f)-1,rh*.78,P.f[d]));
+ // shafts
+ D.elevators.forEach((s,i)=>{const c=S.cars[i],X0=sx+i*sw,cx=X0+sw/2,cy=Y(c.pos),hot=mark===i;
+  g.fillStyle=P.line;for(let f=1;f<=TOP;f++)g.fillRect(X0+3,Y(f)-.5,sw*.09,1),g.fillRect(X0+sw-sw*.09-1,Y(f)-.5,sw*.09,1);
+  g.fillStyle=P.ink;g.fillRect(X0-1.5,top,3,rh*13);
+  g.fillRect(cx-.75,top,1.5,cy-rh-top);
+  // where riders are going
+  const to=[...new Set(c.to)];g.strokeStyle=g.fillStyle=hot?P.hot:P.soft;g.lineWidth=1.5;
+  to.forEach(f=>{const y=yc(f);if(Math.abs(f-c.pos)<.6)return;g.fillStyle=P.f[f];g.strokeStyle=P.edge;const r=o.held?em*.5:em*.3;g.beginPath();g.arc(cx,y,r,0,7);g.fill();g.lineWidth=1;g.stroke()});
+  const bx=X0+sw*.09,bw=sw*.82;g.fillStyle=P.ink;g.fillRect(bx,cy-rh+1,bw,rh-1);g.fillStyle="#fff";const op=c.open;g.fillStyle=look_==="day"?"#F4F8F7":"#D5E5E1";g.fillRect(bx+3,cy-rh+4,bw-6,rh-7);
+  if(op>0){g.fillStyle=P.ink;g.fillRect(bx+3,cy-rh+4,(1-op)*(bw/2-3),0)}
+  const n=c.to.length,h=rh*.74,st=Math.min(h*.44,(bw-h*.5-6)/Math.max(1,n-1));c.to.forEach((d,k)=>peg(g,cx+(k-(n-1)/2)*st,cy-3,h,P.f[d]));
+  if(hot){g.strokeStyle=P.hot;g.lineWidth=5;g.strokeRect(bx-3,cy-rh-2,bw+6,rh+4)}
+ });
+ g.fillStyle=P.ink;g.fillRect(sx+sw*4-1.5,top,3,rh*13);g.fillRect(sx-em*.5,top-em*.5,sw*4+em,em*.5);g.fillRect(x,base,w+em*.5,em*.5);
+ D.elevators.forEach((s,i)=>txt(g,s.id,sx+(i+.5)*sw,top-em*1,em*1,700,"center",mark===i?P.hot:P.soft));
+ const q=S.w[0]||[],h=o.ph,st=Math.min(h*.46,(w-h*.6)/Math.max(1,q.length));q.forEach((d,k)=>peg(g,x+w-h*.3-k*st,base+em*.5+h*1.12,h,P.f[d]));
+ return S}
+function hero(ts){const[g,W,H]=fit($("#c0")),em=Math.min((W+0)/89,H/54),rh=H/16.4,w=W*.62;section(g,D.runs[2],ts,{x:W-w-em*3,base:H-em*6.4,w,rh,sw:em*6.4,win:75,em:em*1.05,lw:1.5,ph:em*3.6})}
+function race(t){const[g,W,H]=fit($("#c1")),em=Math.min(W/89,H/54),gap=em*2.6,bw=(W-gap*4)/3,rh=em*2.3;
+ D.runs.forEach((run,i)=>{const x=gap+i*(bw+gap),base=em*39.2,S=section(g,run,t,{x,base,w:bw,rh,sw:em*3.95,win:95,em,lw:.95,ph:em*2.7,held,mark:held&&run.name==="eta"?1:-1});
+  txt(g,NAME[run.name],x,em*4.5,em*4,800,"left",P.ink,"SofiaX");txt(g,RULE[run.name],x,em*6.4,em*1.3,500,"left",P.soft);
+  if(S.done)txt(g,S.mean.toFixed(0)+" s",x+bw,em*4.5,em*4,800,"right",P.ink,"SofiaX");txt(g,"mean journey so far",x+bw,em*6.4,em*1.3,500,"right",P.soft);
+  // lobby queue over the whole rush
+  const y0=em*49.2,ch=em*4.4,X=u=>x+u/1400*bw;g.fillStyle=P.line;g.fillRect(x,y0,bw,1.5);
+  g.fillStyle=held&&!i?P.hot:P.ink;g.beginPath();g.moveTo(x,y0);for(let k=0;k*4<=t;k++){g.lineTo(X(k*4),y0-run.queue[k]/38*ch);g.lineTo(X(Math.min(t,k*4+4)),y0-run.queue[k]/38*ch)}g.lineTo(X(t),y0);g.fill();
+  const n=(S.w[0]||[]).length;txt(g,n,X(t)+em*.6,y0-em*.1,em*2.4,800,"left",held&&!i?P.hot:P.ink,"SofiaX");
+  txt(g,"in the lobby",X(t)+em*(n>9?2.9:1.9),y0-em*.1,em*1.1,500,"left",P.soft);
+  if(held)txt(g,SAY[run.name],x,em*52.3,em*2.1,800,"left",i<2?P.hot:P.ink,"SofiaX");else if(!i)txt(g,clock(t),x,em*52.3,em*2.1,800,"left",P.ink,"SofiaX")})}
+let slide=0,t=0,playing=false,held=false,startAt=0,ts=150,prev=0;const nav=$("nav");
+["The problem","The race","Why ETD wins","The real board","Results"].forEach((p,i)=>{const b=document.createElement("button");b.textContent=i+1;b.title=p;b.disabled=i>1;b.onclick=()=>show(i);nav.append(b)});nav.children[0].className="on";
+function show(i){if(i<0||i>1||i===slide)return;slide=i;t=0;held=playing=false;[...nav.children].forEach((b,k)=>b.className=k===i?"on":"");document.body.classList.add("moving");
+ setTimeout(()=>$(".world").style.transform=`translateY(${i*100}%)`,still?0:350);setTimeout(()=>{document.body.classList.remove("moving");$(".car b").textContent=i+1},still?0:1850);
+ if(i){if(still){t=HOLD;held=true}else{startAt=performance.now()+1900;playing=true}}}
+const speed=u=>u<HOLD?Math.min(10+Math.max(0,u-25)*.55,70,8+(HOLD-u)*.6):70;
+function frame(n){const dt=Math.min(.1,(n-prev)/1000);prev=n;if(!still)ts=ts>950?150:ts+dt*6;
+ if(playing&&n>startAt){const b=t;t=Math.min(END,t+dt*speed(t));if(b<HOLD&&t>=HOLD-.2){t=HOLD;held=true;playing=false}if(t>=END)playing=false}
+ const mv=document.body.classList.contains("moving");if(!slide||mv)hero(ts);if(slide||mv)race(t);requestAnimationFrame(frame)}
+addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="PageDown")show(slide+1);else if(e.key==="ArrowLeft"||e.key==="PageUp")show(slide-1);else if(e.key==="l")setLook(look_==="day"?"night":"day");
+ else if(e.key==="h")$("#sw").hidden=!$("#sw").hidden;else if(e.key===" "&&slide===1&&e.target.tagName!=="BUTTON"){e.preventDefault();if(t>=END)t=0;held=false;playing=!playing;startAt=0;if(t===HOLD&&playing)t+=.01}});
+$("#sw").onclick=()=>setLook(look_==="day"?"night":"day");if(Q.has("clean"))$("#sw").hidden=true;
+Promise.all(["Sofia","SofiaX"].map(f=>document.fonts.load("700 20px "+f))).then(()=>{setLook(Q.get("look")==="night"?"night":"day");requestAnimationFrame(frame)});
+</script></body></html>

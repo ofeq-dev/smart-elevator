@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE: three designs for smart-elevator</title>
+<!-- PROTOTYPE: which look should the presentation page have? Throwaway code. -->
+<style>
+@font-face{font-family:Gabarito;src:url(__GABARITO__);font-weight:400 900}
+@font-face{font-family:Overpass;src:url(__OVERPASS__);font-weight:100 900}
+@font-face{font-family:Sofia;src:url(__SOFIA__);font-weight:1 1000}
+@font-face{font-family:SofiaX;src:url(__SOFIAX__);font-weight:1 1000}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+h1,h2,p{margin:0}canvas{display:block}[hidden]{display:none!important}
+.v{position:fixed;inset:0;overflow:hidden;font-size:min(1.0417vw,1.85vh)} /* 1em = 20px at 1920x1080 */
+#sw{position:fixed;z-index:99;top:10px;left:50%;transform:translateX(-50%);background:#fff;color:#000;
+ border:2px solid #000;border-radius:99px;font:600 14px system-ui;display:flex;align-items:center;box-shadow:0 3px 14px #0006}
+#sw button{padding:7px 14px}#sw span{white-space:nowrap}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+
+/* A. The building */
+#A{background:#26357A;color:#fff;font-family:Gabarito,sans-serif}
+#A .world{position:absolute;inset:0;transition:transform 1.5s cubic-bezier(.6,0,.25,1)}
+#A .floor{position:absolute;left:0;right:0;height:100%;border-bottom:1.1em solid #141C48}
+#A .f0{top:0}#A .f1{top:-100%}#A .f2{top:-200%;background:#2F4190}
+#A .f1{background:#2F4190}
+#A .shaft{position:absolute;z-index:3;left:0;top:0;bottom:0;width:7.6em;background:#141C48}
+#A .cable{position:absolute;left:50%;top:0;height:50%;width:3px;background:#5A69AE}
+#A .car{position:absolute;left:.8em;right:.8em;top:calc(50% - 4.6em);height:9.2em;background:#FFE7A3;overflow:hidden;border-radius:.3em}
+#A .car b{position:absolute;inset:0;display:grid;place-items:center;font-size:5em;font-weight:800;color:#141C48}
+#A .door{position:absolute;top:0;bottom:0;width:50%;background:#93A0DA;transition:transform .35s ease-in-out}
+#A .door.l{left:0;border-right:1px solid #141C48;transform:translateX(-100%)}#A .door.r{right:0;border-left:1px solid #141C48;transform:translateX(100%)}
+#A.moving .door{transform:none}
+#A .stops{position:absolute;left:0;right:0;bottom:1.6em;display:flex;flex-direction:column-reverse;align-items:center;gap:.35em}
+#A .stops button{width:2.5em;height:2.5em;border-radius:50%;border:2px solid #7C8ACB;font-weight:700;font-size:1em}
+#A .stops .on{background:#FFE7A3;color:#141C48;border-color:#FFE7A3}
+#A h1{position:absolute;left:11.5em;left:2.1em;font-size:5.6em;line-height:.98;font-weight:800;letter-spacing:-.02em;top:1.75em;width:5.6em}
+#A .lead{position:absolute;left:14em;left:11.76em;top:35em;width:28em;font-size:1em}
+#A .lead p{font-size:1.65em;line-height:1.35}
+#A #ac0{position:absolute;right:0;bottom:0;width:58%;height:100%}
+#A #ac1{position:absolute;left:7.6em;top:0;width:calc(100% - 7.6em);height:100%}
+
+/* B. Destination signage */
+#B{background:#FFC800;color:#000;font-family:Overpass,sans-serif}
+#B .sl{position:absolute;inset:0;padding:3.2em 3.6em}
+#B .open{display:grid;grid-template-columns:36em 1fr;gap:5em;align-items:stretch;padding-bottom:7.2em}
+#B .term{background:#000;color:#FFC800;border-radius:1.6em;padding:2em;display:flex;flex-direction:column;gap:1.5em}
+#B .scr{background:#FFC800;color:#000;border-radius:.6em;height:13.5em;padding:1.1em 1.4em;display:flex;justify-content:space-between;align-items:center;line-height:1}
+#B .scr small{font-size:1.5em;line-height:1.3;font-weight:600;max-width:8em}#B .scr b{font-size:9.4em;font-weight:900;letter-spacing:-.05em;padding-top:.12em}
+#B .keys{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:.8em}
+#B .keys button{background:#2b2b2b;color:#fff;border-radius:.5em;font-size:1em}#B .keys button i{font-style:normal;font-size:2.7em;font-weight:700;padding-top:.15em;display:block}
+#B .keys .on{background:#fff;color:#000}
+#B .open h1{font-size:7.1em;line-height:.95;font-weight:900;letter-spacing:-.045em;align-self:start}
+#B .txt{display:flex;flex-direction:column;justify-content:space-between}
+#B .txt p{font-size:1.9em;line-height:1.35;font-weight:600;max-width:22em}
+#B .race{display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:0;padding:1.2em 3.6em 6em}
+#B .row{display:grid;grid-template-columns:19.5em 24.5em minmax(0,1fr);gap:1.6em;border-top:.35em solid #000;padding:.9em 0 .8em;align-items:stretch}
+#B .row:first-child{border-top:0}
+#B .row h2{font-size:4.4em;font-weight:900;letter-spacing:-.04em;line-height:1}
+#B .row .rule{font-size:1.25em;line-height:1.25;font-weight:600;max-width:14em}
+#B .row .mean{font-size:1.25em;margin-top:.6em;font-weight:600}#B .mean b{font-size:1.9em;font-weight:900}
+#B .q{display:flex;flex-direction:column;justify-content:space-between}
+#B .ppl{display:flex;flex-wrap:wrap;gap:.35em .3em;align-content:flex-start;height:9.6em}
+#B .ppl svg{width:1.45em;height:2.9em;fill:#000}
+#B .q p{font-size:1.25em;font-weight:600}#B .q p b{font-size:2.2em;font-weight:900;letter-spacing:-.03em}
+#B .doors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8em}
+#B .el{background:#000;color:#fff;border-radius:.7em;padding:.7em .8em;display:flex;flex-direction:column;justify-content:space-between;transition:opacity .4s}
+#B .top{display:flex;justify-content:space-between;align-items:center;line-height:1;color:#FFC800;height:4.6em}
+#B .top b{font-size:4.4em;font-weight:800;letter-spacing:-.06em;padding-top:.14em;font-variant-numeric:tabular-nums}
+#B .top svg{width:2em;height:2em;fill:#FFC800}
+#B .top span{font-size:1.3em;font-weight:700;color:#fff;align-self:flex-start}
+#B .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:.3em;height:5.2em;align-content:end}
+#B .tiles i{font-style:normal;font-weight:800;background:#fff;color:#000;border-radius:.2em;text-align:center;height:1.85em;line-height:2.05em;font-size:1.3em}
+#B .hold .dim{opacity:.28}
+#B .bar{position:absolute;z-index:4;left:3.6em;right:3.6em;bottom:1.4em;display:flex;gap:.7em;align-items:center;height:3.6em}
+#B .bar button{height:3.2em;min-width:3.2em;border-radius:.5em;background:#000;color:#fff;font-weight:700;padding:.25em 1.1em 0}
+#B .bar .on{background:#fff;color:#000}#B .bar .clock{margin-left:auto;font-size:2.4em;font-weight:800;font-variant-numeric:tabular-nums;padding-top:.15em}
+#B .slab{position:absolute;z-index:10;top:0;bottom:0;width:50%;background:#000;color:#FFC800;transition:transform .5s cubic-bezier(.7,0,.3,1);overflow:hidden}
+#B .slab.l{left:0;transform:translateX(-101%)}#B .slab.r{right:0;transform:translateX(101%)}
+#B.shut .slab{transform:none}
+#B .slab b{position:absolute;top:50%;transform:translateY(-50%);font-size:24em;font-weight:900;letter-spacing:-.04em;line-height:1}
+#B .slab.l b{right:0;transform:translate(50%,-50%)}#B .slab.r b{left:0;transform:translate(-50%,-50%)}
+
+/* C. The timetable */
+#C{background:#D8EBDD;color:#0B3A2C;font-family:Sofia,sans-serif}
+#C canvas{position:absolute;inset:0;width:100%;height:100%}
+#C .head{position:absolute;left:4.4em;top:3em;transition:opacity .5s}
+#C h1{font-family:SofiaX,sans-serif;font-size:6.6em;line-height:.9;font-weight:800;letter-spacing:-.015em;max-width:none}
+#C .head p{font-size:1.7em;line-height:1.35;max-width:36em;margin-top:.7em}
+#C .line{position:absolute;left:4.4em;right:4.4em;bottom:1.1em;display:flex;height:3.2em}
+#C .line::before{content:"";position:absolute;left:.7em;right:0;top:.55em;height:.3em;background:#0B3A2C}
+#C .line button{flex:1;position:relative;text-align:left;padding-top:1.75em;font-size:1em;font-weight:600}
+#C .line button::before{content:"";position:absolute;left:0;top:0;width:1.4em;height:1.4em;border-radius:50%;border:.3em solid #0B3A2C;background:#D8EBDD}
+#C .line .on::before{background:#E4002B}#C .line button:last-child{flex:0 0 4em}
+</style></head><body>
+
+<section class="v" id="A" hidden>
+ <div class="world">
+  <div class="floor f0"><canvas id="ac0"></canvas>
+   <h1>Which elevator should come?</h1>
+   <div class="lead"><p>You enter your floor in the lobby. The system must pick one elevator immediately, and it can't change its mind.</p></div></div>
+  <div class="floor f1"><canvas id="ac1"></canvas></div><div class="floor f2"></div>
+ </div>
+ <div class="shaft"><div class="cable"></div><div class="car"><b>1</b><div class="door l"></div><div class="door r"></div></div>
+  <div class="stops nav"></div></div>
+</section>
+
+<section class="v" id="B" hidden>
+ <div class="sl open"><div class="term"><div class="scr"><small>Which floor?</small><b></b></div><div class="keys"></div></div>
+  <div class="txt"><h1>Enter your floor. Get one answer.</h1>
+  <p>The system must name an elevator immediately, and it can't change its mind. Try it: these are the real allocator's answers 8 seconds into the morning rush.</p></div></div>
+ <div class="sl race" hidden></div>
+ <div class="bar nav"></div>
+ <div class="slab l"><b></b></div><div class="slab r"><b></b></div>
+</section>
+
+<section class="v" id="C" hidden><canvas></canvas>
+ <div class="head"><h1>One call. One elevator. No second try.</h1>
+ <p>The system picks an elevator the moment you enter your floor, and the choice is final. What counts is the time from your call until you arrive.</p></div>
+ <div class="line nav"></div></section>
+
+<div id="sw"><button aria-label="Previous design">◀</button><span></span><button aria-label="Next design">▶</button></div>
+<script type="application/json" id="d">__DATA__</script>
+<script>
+"use strict";
+const D=JSON.parse(document.getElementById("d").textContent),Q=new URLSearchParams(location.search);
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const HOLD=1000,END=D.end,TOP=12,still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const PARTS=["The problem","The race","Why ETD wins","The real board","Results"];
+const NAME={nearest:"Nearest",eta:"ETA",etd:"ETD"};
+const RULE={nearest:"Sends the closest elevator",eta:"Sends the one that arrives first",etd:"Also counts the delay to others"};
+const SAY={nearest:"38 people are waiting in the lobby",eta:"9 people in one elevator, going to 6 floors",etd:"No elevator is heading to more than 3 floors"};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,k)=>a+(b-a)*k,ease=k=>k*k*(3-2*k);
+const clock=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
+
+/* replay engine */
+function dur(d,v,a){return d>=v*v/a?d/v+v/a:2*Math.sqrt(d/a)}
+function dist(d,v,a,u){const T=dur(d,v,a);if(u<=0)return 0;if(u>=T)return d;
+ if(d>=v*v/a){const r=v/a;if(u<r)return a*u*u/2;if(u<=T-r)return v*u-v*v/(2*a)}else if(u<T/2)return a*u*u/2;
+ const l=T-u;return d-a*l*l/2}
+function last(l,t,k){let lo=0,hi=l.length-1,f=-1;while(lo<=hi){const m=lo+hi>>1;if(l[m][k]<=t){f=m;lo=m+1}else hi=m-1}return f}
+function posAt(s,m,t){return m[2]+Math.sign(m[3]-m[2])*dist(Math.abs(m[3]-m[2]),s.v,s.a,t-m[0])}
+function look(run,t){const w={},r={};let done=0,sum=0;
+ for(const e of D.elevators)r[e.id]=[];
+ for(const p of run.passengers){if(p[2]>t)break;if(p[4]<=t){done++;sum+=p[4]-p[2]}else if(p[3]<=t)r[p[5]].push(p[1]);else(w[p[0]]=w[p[0]]||[]).push(p[1])}
+ const cars=D.elevators.map(s=>{const T=run.elevators[s.id];let i=last(T.moves,t,0),pos=s.initial,dir=0;
+  if(i>=0){const m=T.moves[i];pos=t<m[1]?posAt(s,m,t):m[3];if(t<m[1])dir=Math.sign(m[3]-m[2])}
+  let o=0;i=last(T.stops,t,1);if(i>=0){const q=T.stops[i];if(t<q[3])o=t<q[2]?(t-q[1])/(q[2]-q[1]):t>q[3]-s.doorClose?(q[3]-t)/s.doorClose:1}
+  return{id:s.id,pos,dir,open:clamp(o,0,1),to:r[s.id].sort((a,b)=>a-b)}});
+ return{w,cars,done,mean:done?sum/done:0}}
+function fit(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}
+ const g=c.getContext("2d");g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);return[g,w,h]}
+
+/* A: people are coloured by the floor they are going to */
+const HUE=["#fff","#7A1FA2","#B5179E","#E0246B","#F0443A","#F77F1E","#C99A00","#7FA600","#2E9E3F","#0A9A86","#0A93C9","#2563EB","#4338CA"];
+function peg(g,x,y,h,c){const r=h*.2;g.fillStyle=c;g.strokeStyle="#141C48";g.lineWidth=Math.max(1,h*.035);
+ g.beginPath();g.roundRect(x-r*1.05,y-h*.58,r*2.1,h*.58,[r,r,r*.3,r*.3]);g.fill();g.stroke();g.beginPath();g.arc(x,y-h*.78,r*.95,0,7);g.fill();g.stroke()}
+function section(g,run,t,x,base,w,rh,S){ // base: y of street level
+ const L=rh*.95,land=w*.2,sx=x+L+land,sw=(w-L-land-rh*.2)/4,y=f=>base-(f+1)*rh;
+ g.fillStyle="#FFE7A3";g.fillRect(x,y(TOP),w,rh*13);
+ g.fillStyle="#141C48";g.fillRect(x-rh*.15,y(TOP)-rh*.22,w+rh*.3,rh*.22);g.fillRect(sx,y(TOP)-rh*.75,sw*4,rh*.6);
+ for(let f=0;f<=TOP;f++){g.fillStyle="#141C48";if(f)g.fillRect(x,y(f)+rh-1.5,w,3);
+  g.fillStyle=HUE[f];g.fillRect(x,y(f)+1.5,L*.86,rh-3);g.fillStyle=f?"#fff":"#141C48";g.font=`700 ${rh*.56}px Gabarito`;g.textAlign="center";g.textBaseline="middle";g.fillText(f,x+L*.43,y(f)+rh*.54);
+  if(f)(S.w[f]||[]).forEach((d,k)=>peg(g,sx-rh*.35-k*rh*.36,y(f)+rh-2,rh*.7,HUE[d]))}
+ S.cars.forEach((c,i)=>{const X=sx+i*sw+sw*.07,W=sw*.86;g.fillStyle="#141C48";g.fillRect(X,y(TOP),W,rh*13);
+  const Y=base-(c.pos+1)*rh;g.fillStyle="#7C8ACB";g.fillRect(X+W/2-1,y(TOP),2,Y-y(TOP));
+  g.fillStyle=c.open>0?"#fff":"#CBD4FA";g.fillRect(X+2,Y+2,W-4,rh-4);
+  const n=c.to.length,two=n>6,h=two?rh*.47:rh*.74,per=two?7:6,st=Math.min((W-8)/Math.min(n||1,per),h*.6);
+  c.to.forEach((d,k)=>{const up=Math.max(0,n-7),r=two&&k<up?1:0,inr=two?(r?up:n-up):n,kk=two&&!r?k-up:k;peg(g,X+W/2+(kk-(inr-1)/2)*st,Y+rh-4-(two&&r?h*.95:0),h,HUE[d])});
+  if(held&&run.name==='eta'&&n===9){g.strokeStyle='#fff';g.lineWidth=5;g.strokeRect(X-5,Y-5,W+10,rh+10)}});
+ g.fillStyle="#141C48";g.fillRect(x-rh*.4,base,w+rh*.8,rh*.16);
+ const q=S.w[0]||[],h=rh*.98,st=Math.min(h*.46,(w-h*.4)/Math.max(1,q.length));
+ q.forEach((d,k)=>peg(g,x+h*.25+k*st,base+rh*1.32,h,HUE[d]))}
+const A={draw(t,ts){if(slide===0){const[g,w,h]=fit($("#ac0"));const rh=h/16.6;section(g,D.runs[2],ts,w*.11,h-rh*2.15,w*.8,rh,look(D.runs[2],ts))}
+ else{const[g,w,h]=fit($("#ac1")),em=h/54,gap=w*.032,bw=(w-gap*4)/3,rh=h/19.8;
+  D.runs.forEach((run,i)=>{const x=gap+i*(bw+gap),S=look(run,t),base=h-rh*3.75;section(g,run,t,x,base,bw,rh,S);
+   g.textBaseline="alphabetic";g.textAlign="left";g.fillStyle="#fff";g.font=`800 ${em*3.1}px Gabarito`;g.fillText(NAME[run.name],x,em*4.1);
+   g.font=`500 ${em*1.3}px Gabarito`;g.fillStyle="#D3DBFF";g.fillText(RULE[run.name],x,em*6);
+   g.textAlign="right";g.fillStyle="#fff";g.font=`800 ${em*3.1}px Gabarito`;g.fillText(S.done?S.mean.toFixed(0)+" s":"",x+bw,em*4.1);
+   g.font=`500 ${em*1.3}px Gabarito`;g.fillStyle="#D3DBFF";g.fillText("mean so far",x+bw,em*6);
+   if(held){g.textAlign="left";g.fillStyle="#FFE7A3";g.font=`700 ${em*1.6}px Gabarito`;wrap(g,SAY[run.name],x,h-em*3.6,bw,em*1.9)}
+   else if(!i){g.textAlign="left";g.fillStyle="#D3DBFF";g.font=`700 ${em*1.6}px Gabarito`;g.fillText(clock(t),x,h-em*2.6)}})}},
+ go(){const el=$("#A");el.classList.add("moving");setTimeout(()=>{$(".world",el).style.transform=`translateY(${slide*100}%)`},still?0:350);
+  setTimeout(()=>{el.classList.remove("moving");$(".car b",el).textContent=slide+1},still?0:1850)},delay:1900};
+
+/* B: what the signs above the doors would say */
+const MAN='<svg viewBox="0 0 14 30"><circle cx="7" cy="3.6" r="3.4"/><path d="M2.6 8h8.8Q14 8 14 10.800V18h-2.400v12H7.700V20H6.300v10H2.400V18H0V10.800Q0 8 2.600 8z"/></svg>',
+ UP='<svg viewBox="0 0 20 20"><path d="M10 1l9 9h-5.500v9h-7v-9H1z"/></svg>';
+const B={init(){const k=$("#B .keys");for(let f=1;f<=12;f++){const b=document.createElement("button");b.innerHTML=`<i>${f}</i>`;b.onclick=()=>B.press(f);k.append(b)}
+  $("#B .race").innerHTML=D.runs.map(r=>`<div class="row"><div><h2>${NAME[r.name]}</h2><p class="rule">${RULE[r.name]}</p><p class="mean"><b></b></p></div>
+  <div class="q"><div class="ppl">${MAN.repeat(42)}</div><p><b></b> waiting in the lobby</p></div>
+  <div class="doors">${D.elevators.map(e=>`<div class="el"><div class="top"><b></b>${UP}<span>${e.id}</span></div><div class="tiles"></div></div>`).join("")}</div></div>`).join("")},
+ press(f){$$("#B .keys button").forEach((b,i)=>b.classList.toggle("on",i+1===f));$("#B .scr small").textContent=`Floor ${f}: take elevator`;$("#B .scr b").textContent=D.first[f]},
+ draw(t){if(slide!==1)return;$("#B .race").classList.toggle("hold",held);$("#B .clock").textContent=clock(t);
+  $$("#B .row").forEach((row,i)=>{const run=D.runs[i],S=look(run,t),q=(S.w[0]||[]).length;
+   $(".mean",row).innerHTML=S.done?`<b>${S.mean.toFixed(0)} s</b> mean journey so far`:"";$$(".ppl svg",row).forEach((m,k)=>m.style.visibility=k<q?"":"hidden");$(".q b",row).textContent=q;
+   $$(".el",row).forEach((el,j)=>{const c=S.cars[j],u=[...new Set(c.to)];$("b",el).textContent=Math.round(c.pos);
+    const a=$(".top svg",el);a.style.visibility=c.dir?"":"hidden";a.style.transform=c.dir<0?"rotate(180deg)":"";
+    const h=u.map(f=>`<i>${f}</i>`).join("");const T=$(".tiles",el);if(T.innerHTML!==h)T.innerHTML=h;
+    el.classList.toggle("dim",i===0||(i===1&&u.length<6))})})},
+ go(){const el=$("#B");$$(".slab b",el).forEach(b=>b.textContent=slide+1);el.classList.add("shut");
+  setTimeout(()=>{$(".open",el).hidden=slide!==0;$(".race",el).hidden=slide!==1},still?0:520);setTimeout(()=>el.classList.remove("shut"),still?0:1000)},delay:1300};
+
+/* C: time against floor; line weight is the number of riders */
+const INK="#0B3A2C",COL={nearest:"#E4002B",eta:"#B25E00",etd:"#0050D8"};
+for(const run of D.runs)for(const s of D.elevators){const T=run.elevators[s.id],mine=run.passengers.filter(p=>p[5]===s.id);
+ T.load=T.moves.map(m=>mine.filter(p=>p[3]<=m[0]+.01&&p[4]>m[0]+.01).length)}
+const ONE=D.runs[2].passengers.find(p=>p[2]>150&&p[3]-p[2]>14&&p[3]-p[2]<30&&p[1]>=8&&p[0]===0&&p[4]-p[3]>28);
+let z=0;
+const C={draw(t,ts,dt){const[g,W,H]=fit($("#C canvas")),em=Math.min(W/96,H/54);const target=slide===0?0:1;z=still?target:clamp(z+Math.sign(target-z)*dt/1.6,0,1);if(Math.abs(target-z)<.01)z=target;const k=ease(z);
+  $("#C .head").style.opacity=slide===0&&z<.3?1:0;
+  const x0=mix(em*8,em*15.5,k),x1=W-em*4.4,tA=mix(ONE[2]-14,0,k),tB=mix(ONE[4]+22,1420,k),X=u=>x0+(u-tA)/(tB-tA)*(x1-x0);
+  const now=z<1?mix(9999,t,k>0&&slide===1?0:0):t;
+  D.runs.forEach((run,i)=>{const sh=(H-em*8.4)/3,al=i===2?1:k; if(al<=0)return;
+   const y1r=em*1.6+(i+1)*sh-em*3.6,y1=i===2?mix(H-em*8.2,y1r,k):y1r,ph=i===2?mix(em*23,sh-em*5.4,k):sh-em*5.4,Y=f=>y1-f/12*ph;
+   g.globalAlpha=al;g.strokeStyle="#A9CDB4";g.lineWidth=1;g.fillStyle=INK;g.textBaseline="middle";
+   for(let f=0;f<=12;f++){g.globalAlpha=al;g.lineWidth=f?1:2.500;g.strokeStyle=f?"#A9CDB4":INK;g.beginPath();g.moveTo(x0,Y(f));g.lineTo(x1,Y(f));g.stroke();
+    if(f%4===0||k<.4){g.globalAlpha=f%4?al*(1-k*2.500):al;g.textAlign="right";g.font=`600 ${em*.95}px Sofia`;g.fillText(f,x0-em*.6,Y(f))}}
+   g.globalAlpha=al;
+   const lim=z<1&&slide===0?1e9:z<1?t:t;
+   g.save();g.beginPath();g.rect(x0,0,Math.max(0,Math.min(x1,X(lim))-x0),H);g.clip();
+   // lobby queue hangs below the ground line
+   if(k>.02){g.globalAlpha=al*k;g.fillStyle=COL[run.name];g.beginPath();g.moveTo(x0,Y(0));for(let u=0;u<=END;u+=4){const n=run.passengers.reduce((a,p)=>a+(p[0]===0&&p[2]<=u&&p[3]>u),0);const v=Y(0)+2+n*em*.082;g.lineTo(X(u),v);g.lineTo(X(u+4),v)}g.lineTo(X(END),Y(0));g.fill()}
+   for(const s of D.elevators){const T=run.elevators[s.id],mine=i===2&&s.id===ONE[5];g.strokeStyle=COL[run.name];g.lineCap="round";g.lineJoin="round";
+    let end=0,pos=s.initial;
+    T.moves.forEach((m,j)=>{if(m[0]>tB||T.moves[j+1]&&T.moves[j+1][0]<tA){end=m[1];pos=m[3];return}
+     const lw=mix(1.500+T.load[j]*.85,1+T.load[j]*.62,k)*em/20*(k<1?mix(2.2,1,k):1);
+     g.globalAlpha=al*(mine?1:mix(.16,.9,k));g.lineWidth=1.5*em/20;g.beginPath();g.moveTo(X(end),Y(pos));g.lineTo(X(m[0]),Y(pos));g.stroke();
+     g.lineWidth=lw;g.beginPath();for(let q=0;q<=(k<1?40:10);q++){const u=mix(m[0],m[1],q/(k<1?40:10));g.lineTo(X(u),Y(posAt(s,m,u)))}g.stroke();end=m[1];pos=m[3]})}
+   g.restore();g.globalAlpha=al*k;g.textAlign="left";g.fillStyle=COL[run.name];g.font=`800 ${em*3.5}px SofiaX`;g.fillText(NAME[run.name],em*4.4,Y(12)+em*1.4);
+   g.fillStyle=INK;g.font=`500 ${em*1.05}px Sofia`;wrap(g,RULE[run.name],em*4.4,Y(12)+em*4.2,em*8.5,em*1.3);
+   if(k===1){const S=look(run,t);if(S.done){g.font=`800 ${em*2}px SofiaX`;g.fillText(S.mean.toFixed(0)+" s",em*4.4,Y(12)+em*8.200);g.font=`500 ${em*1.05}px Sofia`;g.fillText("mean journey so far",em*4.4,Y(12)+em*9.9)}
+    if(!i||true){g.strokeStyle=INK;g.lineWidth=1.5;g.beginPath();g.moveTo(X(t),Y(12)-em*.4);g.lineTo(X(t),Y(0)+em*3);g.stroke()}
+    if(held){g.fillStyle=COL[run.name];g.font=`700 ${em*2.15}px SofiaX`;wrap(g,SAY[run.name],X(t)+em*1.2,Y(i?8:4.500),em*19,em*2.25)}}});
+  if(k<1){const y1=mix(H-em*8.2,0,k),ph=em*23,Y=f=>y1-f/12*ph;g.globalAlpha=clamp(1-k*5,0,1);const[,d,a,b,c]=ONE;
+   g.strokeStyle=g.fillStyle="#E4002B";g.lineWidth=em*.32;g.beginPath();g.moveTo(X(a),Y(0));g.lineTo(X(b),Y(0));g.stroke();
+   for(const[u,f]of[[a,0],[b,0],[c,d]]){g.beginPath();g.arc(X(u),Y(f),em*.6,0,7);g.fill()}
+   g.textBaseline="alphabetic";g.font=`700 ${em*1.8}px SofiaX`;g.textAlign="right";g.fillText(`Calls for floor ${d}`,X(a)-em*1.1,Y(0)-em*.9);
+   g.textAlign="center";g.fillText(`Waits ${Math.round(b-a)} s`,(X(a)+X(b))/2,Y(0)-em*.9);g.textAlign="left";g.fillText(`Rides ${Math.round(c-b)} s`,X(mix(b,c,.62)),Y(3.600));g.fillText(`Arrives after ${Math.round(c-a)} s`,X(c)+em*1.2,Y(d)-em*.7)}
+  g.globalAlpha=k;g.fillStyle=INK;g.textAlign="center";g.textBaseline="middle";g.font=`600 ${em*.95}px Sofia`;for(let u=0;u<=1200;u+=300)g.fillText(u/60+" min",X(u),H-em*5.900);g.globalAlpha=1},
+ go(){},delay:1700};
+function wrap(g,s,x,y,w,lh){let l="";for(const p of s.split(" ")){if(g.measureText(l+p).width>w){g.fillText(l,x,y);l="";y+=lh}l+=p+" "}g.fillText(l,x,y)}
+
+/* deck */
+const V={A,B,C},TITLE={A:"The building",B:"Destination signs",C:"The timetable"};
+let v=(Q.get("variant")||"A").toUpperCase(),slide=0,t=0,playing=false,held=false,startAt=0,ts=90,prev=0;if(!V[v])v="A";
+const PRESENT=2;
+$$(".nav").forEach(n=>{PARTS.forEach((p,i)=>{const b=document.createElement("button");b.textContent=n.parentNode.id==="A"||n.closest("#A")?i+1:p;b.title=p;if(i>=PRESENT){b.style.opacity=.5;b.title+=" (stage 2)"}b.onclick=()=>show(i);n.append(b)});if(n.closest("#B"))n.insertAdjacentHTML("beforeend",'<span class="clock"></span>')});
+function mark(){$$(".nav").forEach(n=>$$("button",n).forEach((b,i)=>b.classList.toggle("on",i===slide)))}
+function show(i){if(i<0||i>=PRESENT||i===slide)return;slide=i;t=0;held=playing=false;mark();V[v].go();if(i===1){if(still){t=HOLD;held=true}else{startAt=performance.now()+V[v].delay;playing=true}}else if(v==="B")$("#B .clock").textContent=""}
+function pick(n){v=n;for(const k in V)$("#"+k).hidden=k!==v;$("#sw span").textContent=`${v}: ${TITLE[v]}`;Q.set("variant",v);history.replaceState(null,"","?"+Q);const s=slide;slide=-1;show(s);if(s===0){slide=0;mark()}}
+const speed=u=>u<HOLD?Math.min(10+Math.max(0,u-25)*.55,75,8+(HOLD-u)*.6):75;
+function frame(n){const dt=Math.min(.1,(n-prev)/1000);prev=n;if(!still&&slide===0)ts=ts>900?90:ts+dt*7;
+ if(playing&&n>startAt){const b=t;t=Math.min(END,t+dt*speed(t));if(b<HOLD&&t>=HOLD-.2){t=HOLD;held=true;playing=false}if(t>=END)playing=false}
+ V[v].draw(t,ts,dt);requestAnimationFrame(frame)}
+$("#sw").children[0].onclick=()=>pick("CAB"["ABC".indexOf(v)]);$("#sw").children[2].onclick=()=>pick("BCA"["ABC".indexOf(v)]);
+addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="PageDown")show(slide+1);else if(e.key==="ArrowLeft"||e.key==="PageUp")show(slide-1);
+ else if("123".includes(e.key))pick("ABC"[e.key-1]);else if(e.key==="h")$("#sw").hidden=!$("#sw").hidden,$("#sw").style.display=$("#sw").hidden?"none":"";
+ else if(e.key===" "&&slide===1&&e.target.tagName!=="BUTTON"){e.preventDefault();if(t>=END){t=0}held=false;playing=!playing;startAt=0;if(t===HOLD&&playing)t+=.01}});
+B.init();if(Q.has("clean"))$("#sw").style.display="none";
+document.fonts.ready.then(()=>Promise.all(["Gabarito","Overpass","Sofia","SofiaX"].map(f=>document.fonts.load("700 20px "+f)))).then(()=>{pick(v);mark();requestAnimationFrame(frame)});
+if(Q.has("slide"))setTimeout(()=>show(+Q.get("slide")),300);
+</script></body></html>
