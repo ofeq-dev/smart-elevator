@@ -37,5 +37,5 @@
 - **Upload:** put the video on YouTube as *Unlisted*.
 - **README:** replace the "link to come" placeholder with the video link.
 - **Submission form:** paste the link into "Additional materials".
-- **ESP32:** if the board arrives before the deadline, add a 20-second segment showing
+- **ESP32:** add a 20-second segment showing
   `simulate --remote <board-ip>:3333` and the latency line it prints.
