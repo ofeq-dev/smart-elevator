@@ -36,7 +36,8 @@ Scope: simulator + optimization + hardware (microcontroller, wireless). Treat it
   Each student/pair adds a `FirstName_LastName/` folder with
   their algorithm code, an optional README (idea and complexity), and results/logs. Don't touch other
   people's folders, pull before you push, and PRs are optional.
-  As of 2026-12-23 one student has posted a solution. We leave posting ours out of scope (issue #1).
+  Ours is posted in `Josh_Hall/`, as a pull request opened on 2026-12-23:
+  https://github.com/aviya1221/ASG_3OOP_Algortihms/pull/1
 
 ## Submission form fields
 - ID (9 digits), required · second ID (partner, optional)
