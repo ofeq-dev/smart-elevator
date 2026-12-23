@@ -1,0 +1,74 @@
+@font-face { font-family: "Sofia Sans Condensed"; font-weight: 1 1000; src: url(__CONDENSED__) format("woff2"); }
+@font-face { font-family: "Sofia Sans Extra Condensed"; font-weight: 1 1000; src: url(__EXTRACONDENSED__) format("woff2"); }
+
+/* Two colours carry meaning: blue is you and your elevator, orange is delay to others. */
+:root {
+  --ground: #F3F5F9; --shaft: #fff; --ink: #17203A; --soft: #5D6781; --line: #D5DBE6;
+  --others: #A7B0C2; --you: #1F55F5; --delay: #F28A00;
+  --text: "Sofia Sans Condensed", "Arial Narrow", sans-serif;
+  --display: "Sofia Sans Extra Condensed", "Arial Narrow", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--text); }
+h1, p { margin: 0; }
+a { color: var(--you); }
+:focus-visible { outline: 3px solid var(--you); outline-offset: 3px; border-radius: 2px; }
+
+/* A 16:9 stage, 96em by 54em. At 1920x1080, 1em is 20px. */
+#stage { font-size: min(1.04166vw, 1.85185vh); position: absolute; inset: 0; margin: auto;
+         width: 96em; height: 54em; cursor: default; }
+#words { position: absolute; z-index: 1; left: 4.8em; top: 6.4em; width: 31em; }
+#label { font-size: 2.2em; line-height: 1.2; font-weight: 700; color: var(--you); }
+h1 { font-family: var(--display); font-weight: 800; font-size: 5.4em; line-height: .93;
+     letter-spacing: -.005em; margin: .1em 0 .4em; text-wrap: balance; }
+#body p { font-size: 2.05em; line-height: 1.32; max-width: 13.6em; margin-bottom: .45em; }
+#body .note { font-size: 1.4em; max-width: 19em; color: var(--soft); }
+#more { font-size: 1.7em; margin-top: 1em; }
+#media { margin-top: 1.2em; }
+#media img, #media video { display: block; width: 20em; max-height: 11em; object-fit: cover; }
+#figure { position: absolute; left: 33em; top: 1.5em; width: 61.5em; height: 47.5em; }
+#figure svg { display: block; width: 100%; height: 100%; }
+
+nav { position: absolute; left: 4.1em; bottom: 1.8em; display: flex; align-items: center; gap: .6em; }
+nav button { font: 600 1.2em var(--text); color: var(--soft); background: none; border: 0;
+             padding: .4em .6em; cursor: pointer; }
+nav button:hover { color: var(--ink); }
+nav button:disabled { visibility: hidden; }
+#dots { display: flex; }
+#dots button { width: 1.25em; height: 2em; padding: 0; display: grid; place-items: center; }
+#dots button::before { content: ""; width: .42em; height: .42em; border-radius: 50%;
+                       background: var(--others); }
+#dots button[aria-current]::before { width: .7em; height: .7em; background: var(--ink); }
+
+/* Figures */
+svg text { font-family: var(--text); fill: var(--ink); }
+svg .small { font-size: 27px; fill: var(--soft); }
+svg .name { font-size: 30px; font-weight: 700; fill: var(--soft); }
+svg .row { font-size: 40px; font-weight: 700; }
+svg .big { font: 800 72px var(--display); fill: var(--soft); }
+svg .huge { font: 800 260px var(--display); fill: var(--you); }
+svg .mid { text-anchor: middle; }
+svg .end { text-anchor: end; }
+svg .you { fill: var(--you); }
+svg .white { fill: #fff; }
+.elevator, #values g { transition: opacity .4s; }
+
+/* Phones and tall windows: the same slides, stacked. */
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  #stage { position: static; width: auto; height: auto; min-height: 100vh; min-height: 100svh;
+           font-size: clamp(8.6px, 2.35vw, 16px); display: flex; flex-direction: column;
+           padding: 3em 2em 7em; }
+  #words, #figure { position: static; width: 100%; height: auto; }
+  #words { min-height: 31em; }
+  #body p { max-width: none; }
+  #body .note, #more { font-size: 1.75em; max-width: none; }
+  #media img, #media video { width: 100%; max-height: 24em; }
+  svg .small { font-size: 40px; }
+  svg .name { font-size: 42px; }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; justify-content: space-between;
+        padding: .8em 1em calc(.8em + env(safe-area-inset-bottom)); background: var(--ground); }
+  nav button { font-size: 2em; padding: .5em .8em; }
+  #dots button { width: 1em; height: 1.8em; }
+}
+@media (prefers-reduced-motion: reduce) { .elevator, #values g { transition: none; } }

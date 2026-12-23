@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart elevator: which one should come?</title>
+<meta name="description" content="One real call, and three ways to choose the elevator that answers it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%231F55F5'/%3E%3Cpath d='M16 6l7 8H9zM16 26l-7-8h14z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+__STYLE__
+</style>
+</head>
+<body>
+<main id="stage">
+  <div id="words">
+    <div aria-live="polite">
+      <p id="label"></p>
+      <h1 id="headline"></h1>
+      <div id="body"></div>
+    </div>
+    <div id="media" hidden>__MEDIA__</div>
+    <p id="more" hidden><a href="https://github.com/ofeq-dev/smart-elevator">Code and documents on GitHub</a></p>
+  </div>
+  <div id="figure">
+    <svg id="building" viewBox="0 0 1230 950" role="img"></svg>
+    <svg id="rush" viewBox="0 0 1230 950" role="img" hidden></svg>
+    <svg id="board" viewBox="0 0 1230 950" role="img" hidden></svg>
+    <svg id="traffic" viewBox="0 0 1230 950" role="img" hidden></svg>
+  </div>
+  <nav aria-label="Slides">
+    <button id="back" type="button">Back</button>
+    <span id="dots"></span>
+    <button id="next" type="button">Next</button>
+  </nav>
+</main>
+<noscript><p>This page needs JavaScript. The results are also in the
+<a href="https://github.com/ofeq-dev/smart-elevator">repository</a>.</p></noscript>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+__SCRIPT__
+</script>
+</body>
+</html>
