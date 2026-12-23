@@ -21,7 +21,11 @@ esptool.py --chip esp32 --port /dev/ttyUSB0 erase_flash
 esptool.py --chip esp32 --port /dev/ttyUSB0 --baud 460800 write_flash -z 0x1000 ESP32_GENERIC-*.bin
 ```
 - **Other chips:** an ESP32-S3 or -C3 needs its own firmware, and is written at offset `0`,
-  not `0x1000`.
+  not `0x1000`. For the ESP32-S3 we tested:
+  ```bash
+  esptool --port /dev/ttyACM0 erase-flash
+  esptool --port /dev/ttyACM0 --baud 460800 write-flash 0 ESP32_GENERIC_S3-20260824-v1.29.0.bin
+  ```
 - **WSL:** attach the USB serial adapter first, with `usbipd attach --wsl --busid <id>` from
   Windows.
 - **Finding the port:** it is usually `/dev/ttyUSB0` or `/dev/ttyACM0` (`ls /dev/tty{USB,ACM}*`).

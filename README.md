@@ -79,7 +79,7 @@ python3 -m unittest discover -s tests -t .
 | 7. Request list and generator | `generate` command; [DESIGN.md § Simulation parameters](docs/DESIGN.md#simulation-parameters-item-6) |
 | 8. Simulation and GUI | `simulate`, `compare --html` |
 | 9. Testing strategy | [docs/TESTING.md](docs/TESTING.md) |
-| 11. ESP32 | [DESIGN.md § ESP32 design](docs/DESIGN.md#esp32-design-item-11); setup, flashing and deploy in [firmware/README.md](firmware/README.md). The firmware is written and tested on the PC; the hardware run is pending the board. |
+| 11. ESP32 | [DESIGN.md § ESP32 design](docs/DESIGN.md#esp32-design-item-11); setup, flashing and deploy in [firmware/README.md](firmware/README.md). On an ESP32-S3 the output is identical to the PC's: [RESULTS.md](docs/RESULTS.md#esp32-hardware-in-the-loop). |
 | 12. Conclusion | [docs/RESULTS.md](docs/RESULTS.md) |
 | Vocabulary and decisions | [GLOSSARY.md](GLOSSARY.md), [docs/adr/](docs/adr/) |
 | Research and focus paper | [docs/RESEARCH.md](docs/RESEARCH.md) |

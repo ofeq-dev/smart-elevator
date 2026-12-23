@@ -108,5 +108,7 @@ files they write.
 - **Interchangeability:** every file is a contract file and every boundary a contract
   message. Another team's config, requests, output or **Allocator** can be dropped in, and the
   same tests apply.
-- **ESP32** (when the board arrives): the hardware-in-the-loop run must give the same
+- **ESP32:** the hardware-in-the-loop run must give the same
   `output.csv` as the PC run ([firmware/README.md § 5](../firmware/README.md#5-check-the-board-matches-the-pc)).
+  It did on all five **Traffic profiles**
+  ([RESULTS.md](RESULTS.md#esp32-hardware-in-the-loop)).

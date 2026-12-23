@@ -67,6 +67,22 @@ Mean **Waiting time** / mean **Transit time**, s, and **Re-requests** per run.
 | Inter-floor | 63.4 / 33.4 / 2 | 34.2 / 30.8 / 0 | 32.0 / 23.2 / 0 | 28.3 / 26.1 / 0 |
 | Workday | 83.0 / 44.9 / 318 | 18.5 / 37.0 / 21 | 21.7 / 26.2 / 0 | 18.6 / 29.0 / 0 |
 
+### ESP32 hardware-in-the-loop
+An ESP32-S3 (MicroPython 1.29.0, `ESP32_GENERIC_S3` build) ran ETD over Wi-Fi on the office
+building, 10 minutes of traffic per profile at the default rate. Measured on 2026-12-23.
+
+| Traffic profile | Requests | Mean latency, ms | Max latency, ms | `output.csv` vs PC |
+|---|---|---|---|---|
+| Up-peak | 195 | 285 | 867 | identical |
+| Lunch | 183 | 294 | 838 | identical |
+| Down-peak | 183 | 275 | 833 | identical |
+| Inter-floor | 157 | 286 | 829 | identical |
+| Workday | 182 | 303 | 866 | identical |
+
+Latency is the round trip per **Request**, measured on the PC. A ping to the board averaged
+16 ms (max 115 ms), so most of the latency is probably the board's own work rather than the
+link. The simulation clock is paused meanwhile, so latency does not affect the results.
+
 ## Conclusion
 - **ETD is the best method in every building and traffic profile.** It beats ETA, the paper's
   own baseline, by 11–18% in mean **Journey time** in nine of the ten cases. The tenth,
