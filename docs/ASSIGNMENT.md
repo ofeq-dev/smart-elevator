@@ -33,14 +33,16 @@ Scope: simulator + optimization + hardware (microcontroller, wireless). Treat it
 ## Q&A (from the spec)
 - *A repo with all the JSON formats, public benchmarks, etc.?* See
   https://github.com/aviya1221/ASG_3OOP_Algortihms (contact: aviya1221@gmail.com).
-  As of 2026-12-20 it holds only a README: each student/pair adds a `FirstName_LastName/` folder with
+  Each student/pair adds a `FirstName_LastName/` folder with
   their algorithm code, an optional README (idea and complexity), and results/logs. Don't touch other
   people's folders, pull before you push, and PRs are optional.
+  As of 2026-12-23 one student has posted a solution. We leave posting ours out of scope (issue #1).
 
 ## Submission form fields
 - ID (9 digits), required · second ID (partner, optional)
 - GitHub repo link, required
-- Additional materials (YouTube, Drive, …)
+- Additional materials (YouTube, Drive, …). The label says "optional", but the form marks the
+  field as required (checked 2026-12-23)
 - Remarks
 - The form says: "Make sure to go over the Q&A at the end of the doc."
 

@@ -84,6 +84,7 @@ class FailureTest(unittest.TestCase):
         listener.listen(1)
         self.addCleanup(listener.close)
         held = []
+        self.addCleanup(lambda: [conn.close() for conn, _ in held])
         threading.Thread(target=lambda: held.append(listener.accept()), daemon=True).start()
         client = remote.RemoteAllocator("127.0.0.1", listener.getsockname()[1], timeout_s=0.3)
         self.addCleanup(client.close)

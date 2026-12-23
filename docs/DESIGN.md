@@ -34,7 +34,7 @@ flowchart LR
 | Remote allocation | `RemoteAllocator` on the PC, and `AllocatorService` on the ESP32 or on a loopback server. | `elevator/remote.py`, `elevator/core/service.py` |
 | Scorer | Scores any `output.csv`, ours or another team's, per **Journey**. | `elevator/metrics.py` |
 | GUI | One self-contained HTML page that races several **Allocation methods** on the same **Requests** ([ADR 0001](adr/0001-gui-is-an-html-replay.md)). | `elevator/viewer.py` |
-| CLI | `validate`, `generate`, `simulate`, `compare`, `benchmark` and `serve`. | `elevator/__main__.py`, `elevator/methods.py` |
+| CLI | `validate`, `generate`, `simulate`, `compare`, `benchmark`, `serve` and `deploy`. | `elevator/__main__.py`, `elevator/methods.py` |
 | Benchmark | Every building × **Traffic profile** × seed × method, tabulated for [RESULTS.md](RESULTS.md). | `elevator/benchmark.py` |
 
 **Interchangeability.** Every boundary uses a class-contract format ([ADR 0002](adr/0002-class-contract-formats-only.md)):
@@ -109,7 +109,11 @@ classDiagram
   ModelAllocator <|-- EtdAllocator
   Allocator <|.. RemoteAllocator
   ModelAllocator o-- ElevatorModel
-  class EtdAllocator { +wait_weight +ride_weight +OVER_CAPACITY_PENALTY }
+  class EtdAllocator {
+    +wait_weight
+    +ride_weight
+    +OVER_CAPACITY_PENALTY
+  }
   class ElevatorModel {
     +update(state)
     +anchor() dict
@@ -118,11 +122,27 @@ classDiagram
   }
   ElevatorModel ..> Stop : plan_stops()
   ElevatorModel ..> Prediction : predict()
-  class Stop { +floor +pick +drop +arrive_dir +leave_dir }
-  class Prediction { +open_at +pickup +dropoff +peak_load }
-  class AllocatorService { +handle(line) reply }
+  class Stop {
+    +floor
+    +pick
+    +drop
+    +arrive_dir
+    +leave_dir
+  }
+  class Prediction {
+    +open_at
+    +pickup
+    +dropoff
+    +peak_load
+  }
+  class AllocatorService {
+    +handle(line) reply
+  }
   AllocatorService o-- Allocator
-  class Run { +rows +trace }
+  class Run {
+    +rows
+    +trace
+  }
   simulate ..> Run
   simulate ..> Allocator : contract messages
 ```
@@ -178,7 +198,7 @@ sequenceDiagram
   A->>A: for each candidate: plan_stops + predict, cost
   A-->>S: Response(request_id, elevator_id)
   S->>S: check the Response, log ASSIGN
-  S->>E: assign: re-plan; retarget if moving and braking hasn't started
+  S->>E: assign: re-plan, and retarget if moving and braking hasn't started
   Note over E: later: doors open, log PICKUP / DROPOFF, and anyone who doesn't fit re-requests when the doors close
 ```
 

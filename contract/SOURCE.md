@@ -4,7 +4,7 @@ The other three files in this folder are the class's shared format for Ex3, copi
 
 - **Source**: https://github.com/razmaliah/EX3 (`CONTRACT.md`,
   `config/elevator-contract.schema.json`, `config/example.config.json`).
-  Last changed 2026-11-30, commit `1fdbd4cb`.
+  Last changed 2026-11-30, commit `1fdbd4cb`. Re-checked 2026-12-23: still identical upstream.
 - **Approval**: the upstream repository says the lecturer approved it.
 - **Do not edit these files.** If the class revises the contract, replace them and update the
   checksums below. A test checks them.

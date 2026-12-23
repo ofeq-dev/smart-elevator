@@ -7,7 +7,7 @@ Python 3.8 or newer is enough. The project uses only the standard library and `u
 python3 -m unittest discover -s tests -t .
 ```
 
-The whole suite runs in about four seconds.
+The whole suite runs in under ten seconds.
 
 **MicroPython:** if `micropython` is on the `PATH`, the MicroPython tests also run;
 otherwise they are skipped. To build the Unix port without sudo (GCC 15 needs the
