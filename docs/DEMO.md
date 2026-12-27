@@ -73,5 +73,5 @@ cmp out/pc-output.csv out/board-output.csv && echo identical
 ## After recording
 - **Upload:** put the video on YouTube as *Unlisted*. Open the link in a private window to check
   it plays.
-- **README:** replace the "link to come" placeholder with the video link.
+- **README:** add the video link next to "See how it decides".
 - **Submission form:** paste the link into "Additional materials". The form requires that field.
