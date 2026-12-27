@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Build and deploy the presentation page
+    name: Build and deploy the presentation page and the GUI
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -31,6 +31,10 @@ jobs:
         with:
           python-version: "3.14"
       - run: python3 -m presentation.build --out site/index.html
+      # The GUI, for anyone who wants to try it without installing anything: site/race.html
+      - run: |
+          python3 -m elevator generate --config scenarios/office.config.json --profile workday --out requests.csv
+          python3 -m elevator compare --config scenarios/office.config.json --requests requests.csv --methods nearest,eta,etd --html site/race.html
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
