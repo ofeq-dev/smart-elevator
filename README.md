@@ -1,5 +1,7 @@
 # Smart Elevator (Intro2SE Ex3)
 
+[![tests](https://github.com/ofeq-dev/smart-elevator/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/ofeq-dev/smart-elevator/actions/workflows/tests.yml)
+
 When a passenger calls a lift and enters a destination, this system chooses which elevator to
 send. It decides online, the moment the call arrives. The choice is final, and the aim is the
 shortest time from call to arrival. The method is **ETD**, Smith & Peters' *Estimated Time to
