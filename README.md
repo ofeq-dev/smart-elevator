@@ -4,36 +4,33 @@
 
 **You're in the lobby and want floor 2. Four elevators could come. Which one should?**
 
-This system decides the moment you call, and it can't change its mind. It counts your journey
-*and* the delay you cause everyone else. It runs in a simulator on a PC, and the same code runs
-on a real ESP32 over Wi-Fi.
+Our system picks one the moment you call, weighing your trip against the delay to everyone
+else. It runs on a PC simulator and on a real ESP32.
 
 [![One real call, answered by three methods: Nearest, ETA and ETD](docs/assets/three-methods.gif)](https://ofeq-dev.github.io/smart-elevator/)
 
-*The same call, answered three ways. ETA gets you there sooner, but costs the others 38 seconds
-between them. ETD costs them 8, and over a full hour of calls the average journey is shorter.*
+### [▶ Watch the demo](https://ofeq-dev.github.io/smart-elevator/demo.mp4) &nbsp;·&nbsp; [▶ Click through it](https://ofeq-dev.github.io/smart-elevator/) &nbsp;·&nbsp; [▶ Try the simulator](https://ofeq-dev.github.io/smart-elevator/race.html)
 
-### [▶ See how it decides](https://ofeq-dev.github.io/smart-elevator/) &nbsp;·&nbsp; [▶ Try the simulator in your browser](https://ofeq-dev.github.io/smart-elevator/race.html)
+## How it chooses
+> **cost = your wait + your ride + the delay to everyone else**
 
-**Contents:** [Results](#results) · [Run it](#run-it) · [How it works](#how-it-works) ·
-[Requirements](#requirements) · [ESP32](#on-the-esp32) ·
-[Use your own algorithm](#use-your-own-algorithm) · [Documents](#documents)
+The lowest cost wins. We compare three methods:
+
+- **Nearest** sends the closest elevator, even if it's going the other way.
+- **ETA** sends the first to reach you, even if that holds up everyone on board.
+- **ETD** sends the lowest total cost. This is our method, from Smith and Peters (2002).
 
 ## Results
 ![Mean journey time by kind of traffic: ETD is lower than ETA in all five](docs/assets/results.png)
 
-*Mean seconds from call to arrival in a 13-floor office with four elevators: an hour of
-traffic, averaged over five seeds. Lower is better.*
+*Average seconds from call to arrival. 13 floors, 4 elevators, an hour of traffic, 5 seeds.*
 
-- **Faster:** ETD beats ETA by 11–18% in nine of the ten building and traffic cases we tested.
-  In the tenth it gains 3%.
-- **Fairer:** its 90th percentile is lower than ETA's in every case, so the slowest journeys
-  improve too.
-- **Same on hardware:** the ESP32's output was byte-identical to the PC's on all five kinds of
-  traffic.
+- **Quicker trips:** ETD beats ETA by 11–18% in nine of the ten cases we tested, and by 3% in the other.
+- **Fewer long ones:** 90th-percentile times are lower in every case too.
+- **Same answers on the ESP32:** its output matched the PC's byte for byte.
 
 <details>
-<summary><b>The numbers</b></summary>
+<summary><b>Exact numbers</b></summary>
 
 | Traffic | Nearest | ETA | **ETD** |
 |---|---:|---:|---:|
@@ -45,93 +42,59 @@ traffic, averaged over five seeds. Lower is better.*
 
 </details>
 
-The second building, the spread between seeds and the conclusion are in
-[RESULTS.md](docs/RESULTS.md).
+More in [the full results](docs/RESULTS.md).
 
 ## Run it
-You need **Python 3.8 or newer**. There is nothing to install.
+All you need is **Python 3.8+**.
 
 ```bash
 git clone https://github.com/ofeq-dev/smart-elevator
-cd smart-elevator
-mkdir -p out
+cd smart-elevator && mkdir -p out
 
-# 1. Generate an hour of office traffic
-python3 -m elevator generate --config scenarios/office.config.json --profile workday --out out/requests.csv
+# make an hour of office traffic
+python3 -m elevator generate --config scenarios/office.config.json --out out/requests.csv
 
-# 2. Race the three methods on the same calls
+# race the three methods on it
 python3 -m elevator compare --config scenarios/office.config.json --requests out/requests.csv --html out/race.html
 ```
 
-Then open `out/race.html` in any browser:
+Open `out/race.html` in your browser:
 
 [![The GUI: three methods serving the same calls side by side](docs/assets/gui-race.png)](https://ofeq-dev.github.io/smart-elevator/race.html)
 
-| To… | Run `python3 -m elevator …` |
-|---|---|
-| Check files against the class contract | `validate --config scenarios/office.config.json --requests out/requests.csv` |
-| Run one method and write `output.csv` | `simulate --config scenarios/office.config.json --requests out/requests.csv --method etd --out out/output.csv` |
-| Reproduce every result (about 30 s) | `benchmark --out out/tables.md` |
-| See every option | `--help`, or `simulate --help` |
-
-**Run the tests** (a few seconds): `python3 -m unittest discover -s tests -t .`
-
-## How it works
-```mermaid
-flowchart LR
-  C[config.json] --> G[Generator] -->|requests.csv| S[Simulator]
-  C --> S
-  S <-->|"which elevator?"| A["Allocator<br/>(PC or ESP32)"]
-  S -->|output.csv| M[Scorer]
-  S --> V[GUI]
-```
-
-For each call, every elevator that serves both floors gets a cost, and the lowest wins:
-
-> **cost = your wait + your ride + the delay you cause everyone already assigned to it**
-
-| Method | Sends | Weakness |
-|---|---|---|
-| Nearest | The closest elevator | It may be going the other way |
-| ETA | The first to reach you | Ignores the people you slow down |
-| **ETD** | The lowest total cost | Someone may wait a little longer so that others arrive sooner |
-
-ETD (*Estimated Time to Destination*) is from Smith and Peters, 2002. People going to the same
-floor end up sharing an elevator, though no code tells them to: a stop that is already planned
-costs the others little.
-
-## Requirements
-The [software requirements specification](docs/SRS.md) lists 17 functional and 7 non-functional
-requirements, and links each one to the test or measurement that checks it. The main ones:
-
-| The system must… | Status |
-|---|---|
-| Answer each call at once, with one final elevator | Tested |
-| Follow the class's JSON/CSV contract, unchanged | Tested, with checksums |
-| Respect capacity, doors, acceleration and boarding times | Tested against hand-worked times |
-| Reproduce the ETD paper's worked example | Tested |
-| Give the same output on the ESP32 as on the PC | Measured on an ESP32-S3 |
-| Fit in 96 KB of memory | Tested on MicroPython |
-
-There are 155 tests. GitHub runs them on every change, on Python 3.8, Python 3.14 and MicroPython.
-
-## On the ESP32
-The PC simulates the building and sends each call to the board over Wi-Fi. The board answers
-with an elevator, in about 0.3 seconds on average.
+<details>
+<summary><b>More commands</b></summary>
 
 ```bash
-python3 -m elevator deploy --port /dev/ttyUSB0
-python3 -m elevator simulate --config scenarios/office.config.json --requests out/requests.csv --remote <board-ip>:3333 --out out/board.csv
+# check files against the class contract
+python3 -m elevator validate --config scenarios/office.config.json --requests out/requests.csv
+
+# run one method and write output.csv
+python3 -m elevator simulate --config scenarios/office.config.json --requests out/requests.csv --method etd --out out/output.csv
+
+# reproduce all our results (about 30 s)
+python3 -m elevator benchmark --out out/tables.md
+
+# run the tests (a few seconds)
+python3 -m unittest discover -s tests -t .
 ```
 
-Flashing and Wi-Fi setup are in [firmware/README.md](firmware/README.md).
+</details>
 
-**No board?** Run the same service on your PC with `python3 -m elevator serve --method etd`, and
-use `--remote 127.0.0.1:3333` from a second terminal.
+## On the ESP32
+```mermaid
+flowchart LR
+  P["PC: simulates the building"] -->|"call, over Wi-Fi"| E["ESP32: picks an elevator"]
+  E -->|"answer, in about 0.3 s"| P
+```
 
-## Use your own algorithm
-Every file and message follows the [class contract](contract/), so another team's config,
-request list or output works here as it is. To try your own method, write one function:
+- **Set it up:** follow the [firmware guide](firmware/README.md).
+- **No board?** Run `python3 -m elevator serve --method etd`, then add `--remote 127.0.0.1:3333`
+  to `simulate` in a second terminal.
+
+## Try your own algorithm
+Everything uses the [class JSON/CSV contract](contract/), so other teams' files work here too.
+A new method is one function:
 
 ```python
 from elevator import contract_io, metrics
@@ -140,7 +103,7 @@ from elevator.simulator import simulate
 
 class ShortestQueue(Allocator):
     def cost(self, elevator_id, request):
-        return len(self.states[elevator_id]["queue"])   # the lowest cost wins
+        return len(self.states[elevator_id]["queue"])   # lowest cost wins
 
 config = contract_io.load_config("scenarios/office.config.json")
 requests = contract_io.read_requests("out/requests.csv", config)
@@ -148,41 +111,29 @@ run = simulate(config, requests, ShortestQueue())
 print(metrics.score(run.rows)["journey_mean"])
 ```
 
-Not in Python? Any program that speaks the [TCP protocol](docs/DESIGN.md#esp32-design-item-11)
-can answer through `--remote`.
-
 ## Documents
-| Document | Brief items |
-|---|---|
-| [Requirements (SRS)](docs/SRS.md) | All, traced to tests |
-| [Problem definition](docs/PROBLEM.md) | 2 |
-| [Design](docs/DESIGN.md): components, classes, method, parameters, output, ESP32 | 3–6, 10, 11 |
-| [Testing strategy](docs/TESTING.md) | 9 |
-| [Results and conclusion](docs/RESULTS.md) | 12 |
-| [ESP32 firmware](firmware/README.md) | 11 |
-| [Glossary](GLOSSARY.md), [design decisions](docs/adr/), [research](docs/RESEARCH.md), [the brief](docs/ASSIGNMENT.md) | Background |
+- **[Requirements (SRS)](docs/SRS.md):** what it must do, and the test behind each requirement
+- **[Problem](docs/PROBLEM.md):** the optimisation problem, formally
+- **[Design](docs/DESIGN.md):** components, classes, the method, parameters and output
+- **[Testing](docs/TESTING.md):** how we test, and what the tests cover
+- **[Results](docs/RESULTS.md):** every table, and our conclusion
+- **[ESP32 firmware](firmware/README.md):** flashing, deploying and running
 
-Items 7 and 8, the request generator and the simulation with its GUI, are in [Run it](#run-it).
+Background: [glossary](GLOSSARY.md) · [design decisions](docs/adr/) ·
+[research](docs/RESEARCH.md) · [the brief](docs/ASSIGNMENT.md)
 
 <details>
 <summary><b>Where the code is</b></summary>
 
-| Path | What |
-|---|---|
-| `elevator/core/` | The allocation methods and elevator model. Runs on the PC and the ESP32. |
-| `elevator/simulator.py` | The building simulator |
-| `elevator/generator.py` | The request generator |
-| `elevator/contract_io.py` | Reads, writes and validates contract files |
-| `elevator/metrics.py`, `elevator/benchmark.py` | Scoring and the results tables |
-| `elevator/viewer.py` | The GUI |
-| `elevator/remote.py`, `elevator/deploy.py` | Talking to the ESP32, and copying the firmware to it |
-| `firmware/` | The ESP32 boot script and server |
-| `contract/` | The class contract, unchanged |
-| `presentation/` | The ten-slide web page |
-| `scenarios/` | Our office building |
-| `tests/` | The test suite |
+- `elevator/core/`: the methods and elevator model, shared by the PC and the ESP32
+- `elevator/`: simulator, request generator, scoring, GUI and command line
+- `firmware/`: the ESP32 boot script and server
+- `contract/`: the class contract, unchanged
+- `presentation/`: the web page
+- `scenarios/`: our office building
+- `tests/`: the test suite
 
 </details>
 
 ---
-Built for Introduction to Software Engineering, Exercise 3.
+Introduction to Software Engineering, Exercise 3.
